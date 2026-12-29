@@ -37,6 +37,10 @@ const audio = {
   lastSeparated: 0,
 };
 
+function triggerScreenShake(amount = 5) {
+  state.screenShake = Math.max(state.screenShake, amount);
+}
+
 function ensureAudio() {
   if (!audio.context) {
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -161,6 +165,9 @@ const state = {
   drumVelocity: 0,
   separatedOre: 0,
   separationEffects: [],
+  screenShake: 0,
+  transition: 0,
+  renderShake: { x: 0, y: 0 },
   fragilePlatforms: {
     left: { cracking: false, broken: false, timer: 0 },
     right: { cracking: false, broken: false, timer: 0 },
@@ -310,7 +317,10 @@ function updateOreParticles(delta) {
       }
     }
     if (particle.lifetime > 4.6) {
-      if (particle.separated) state.separatedOre += 1;
+      if (particle.separated) {
+        state.separatedOre += 1;
+        triggerScreenShake(2.5);
+      }
       resetOreParticle(particle, index);
     }
   });
@@ -328,6 +338,7 @@ function shatterPlatform(platform) {
   if (!platformState || platformState.cracking || platformState.broken) return;
   platformState.cracking = true;
   platformState.timer = 0.75;
+  triggerScreenShake(8);
   playTone(110, 0.35, "sawtooth", 0.12);
   playTone(62, 0.5, "triangle", 0.08, 0.04);
   for (let index = 0; index < 14; index += 1) {
@@ -363,7 +374,7 @@ function updateShatteringPlatforms(delta) {
 function drawShatteringDebris() {
   if (!state.debris.length) return;
   context.save();
-  context.translate(-state.camera.x, -state.camera.y);
+  context.translate(-state.camera.x + state.renderShake.x, -state.camera.y + state.renderShake.y);
   state.debris.forEach((piece) => {
     context.save();
     context.translate(piece.x, piece.y);
@@ -388,7 +399,7 @@ function drawShatteringDebris() {
 
 function drawOreParticles() {
   context.save();
-  context.translate(-state.camera.x, -state.camera.y);
+  context.translate(-state.camera.x + state.renderShake.x, -state.camera.y + state.renderShake.y);
   state.oreParticles.forEach((particle) => {
     const ore = ORE_TYPES[particle.typeIndex];
     const twinkle = 0.82 + Math.sin(state.elapsed * 8 + particle.orbitAngle) * 0.18;
@@ -440,7 +451,7 @@ function drawOreParticles() {
 function drawShadowHazard() {
   if (!state.shadow.visible) return;
   context.save();
-  context.translate(-state.camera.x, -state.camera.y);
+  context.translate(-state.camera.x + state.renderShake.x, -state.camera.y + state.renderShake.y);
   const pulse = 1 + Math.sin(state.elapsed * 5) * 0.08;
   context.translate(state.shadow.x, state.shadow.y);
   context.scale(pulse, pulse);
@@ -501,6 +512,7 @@ function triggerLoseCondition() {
     ? "The split-feed trial timed out before all required ore batches were separated."
     : "The replay hazard reached your path.";
   gameOverPanel.hidden = false;
+  triggerScreenShake(12);
   playTone(120, 0.5, "sawtooth", 0.12);
   playTone(58, 0.8, "sine", 0.1, 0.08);
 }
@@ -517,6 +529,7 @@ function triggerVictory() {
     localStorage.setItem(progressionKey, "true");
   }
   victoryPanel.hidden = false;
+  triggerScreenShake(5);
   playTone(440, 0.14, "triangle", 0.08);
   playTone(660, 0.18, "triangle", 0.08, 0.12);
   playTone(880, 0.3, "triangle", 0.07, 0.26);
@@ -551,6 +564,7 @@ function restartRun() {
 function startLevelTwo() {
   if (!state.level1Complete) return;
   state.level = 2;
+  state.transition = 1;
   state.victory = false;
   state.tutorialStep = 0;
   state.jumped = false;
@@ -580,6 +594,7 @@ function startLevelTwo() {
 
 function startLevelOne() {
   state.level = 1;
+  state.transition = 1;
   restartRun();
   state.level = 1;
   level1Select.classList.add("is-active");
@@ -844,6 +859,27 @@ function drawSplitLanes() {
   context.restore();
 }
 
+function drawEnvironmentalLighting() {
+  const hot = 0.12 + (Math.sin(state.elapsed * 3.5) + 1) * 0.035;
+  context.save();
+  context.globalCompositeOperation = "screen";
+  const lights = [
+    [state.width * 0.12, state.height * 0.87, "255, 90, 25", 130],
+    [state.width * 0.86, state.height * 0.86, "255, 90, 25", 150],
+    ...getCentrifuges().map((target) => [target.x, target.y, "255, 145, 45", target.radius * 2.5]),
+  ];
+  lights.forEach(([x, y, color, radius]) => {
+    const glow = context.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, `rgba(${color}, ${hot})`);
+    glow.addColorStop(1, `rgba(${color}, 0)`);
+    context.fillStyle = glow;
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fill();
+  });
+  context.restore();
+}
+
 function drawQuarry() {
   const { width, height } = state;
   const background = context.createLinearGradient(0, 0, 0, height);
@@ -853,7 +889,7 @@ function drawQuarry() {
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
   context.save();
-  context.translate(-state.camera.x, -state.camera.y);
+  context.translate(-state.camera.x + state.renderShake.x, -state.camera.y + state.renderShake.y);
 
   // Atmospheric volcanic mountain layers.
   drawMountainRange(height * 0.55, height * 0.38, "#10161b", 14);
@@ -881,6 +917,7 @@ function drawQuarry() {
 
   drawSplitLanes();
   getCentrifuges().forEach((centrifuge) => drawCentrifugeAssembly(centrifuge.x, centrifuge.y, centrifuge.radius));
+  drawEnvironmentalLighting();
 
   // Lava channels cutting through the quarry floor.
   drawLavaCrack([[0, height * 0.88], [width * 0.16, height * 0.84], [width * 0.25, height * 0.9], [width * 0.42, height * 0.84]], 3);
@@ -963,7 +1000,7 @@ function drawPlayer() {
   const jumpTilt = motion === "jump" ? state.player.vy * 0.00012 : 0;
 
   context.save();
-  context.translate(-state.camera.x, -state.camera.y);
+  context.translate(-state.camera.x + state.renderShake.x, -state.camera.y + state.renderShake.y);
   context.translate(x + width / 2, y + height);
   context.scale(facing, 1);
   context.rotate(jumpTilt);
@@ -1201,12 +1238,22 @@ function frame(timestamp) {
   const delta = Math.min((timestamp - state.lastFrame) / 1000 || 0, 0.05);
   state.lastFrame = timestamp;
   state.elapsed += delta;
+  state.screenShake *= Math.pow(0.0005, delta);
+  state.renderShake.x = state.screenShake > 0.05 ? (Math.random() - 0.5) * state.screenShake : 0;
+  state.renderShake.y = state.screenShake > 0.05 ? (Math.random() - 0.5) * state.screenShake : 0;
+  state.transition = Math.max(0, state.transition - delta * 1.8);
   update(delta);
   drawQuarry();
   drawShatteringDebris();
   drawShadowHazard();
   drawOreParticles();
   drawPlayer();
+  if (state.transition > 0) {
+    context.save();
+    context.fillStyle = `rgba(4, 5, 7, ${state.transition})`;
+    context.fillRect(0, 0, state.width, state.height);
+    context.restore();
+  }
   window.requestAnimationFrame(frame);
 }
 
