@@ -25,6 +25,15 @@ const state = {
   interactionPulse: 0,
   interactionMessage: "Approach the centrifuge",
   oreBonus: 0,
+  falls: 0,
+  camera: {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    limitX: 46,
+    limitY: 26,
+  },
   player: {
     x: 0,
     y: 0,
@@ -175,6 +184,8 @@ function drawQuarry() {
   background.addColorStop(1, "#0b090a");
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
+  context.save();
+  context.translate(-state.camera.x, -state.camera.y);
 
   // Atmospheric volcanic mountain layers.
   drawMountainRange(height * 0.55, height * 0.38, "#10161b", 14);
@@ -290,6 +301,7 @@ function drawQuarry() {
   }
   context.restore();
 
+  context.restore();
   const vignette = context.createRadialGradient(centerX, centerY, arenaRadius * 0.3, centerX, centerY, Math.max(width, height) * 0.72);
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
   vignette.addColorStop(1, "rgba(0, 0, 0, 0.72)");
@@ -306,6 +318,7 @@ function drawPlayer() {
   const jumpTilt = motion === "jump" ? state.player.vy * 0.00012 : 0;
 
   context.save();
+  context.translate(-state.camera.x, -state.camera.y);
   context.translate(x + width / 2, y + height);
   context.scale(facing, 1);
   context.rotate(jumpTilt);
@@ -418,17 +431,34 @@ function update(delta) {
     }
   }
   const floorY = state.height - 45;
-  if (player.y + player.height >= floorY) {
+  if (player.y <= state.height + 120 && player.y + player.height >= floorY) {
     player.y = floorY - player.height;
     player.vy = 0;
     player.onGround = true;
   }
 
+  if (player.y > state.height + 120) {
+    state.falls += 1;
+    player.x = state.width * 0.5 - player.width / 2;
+    player.y = floorY - player.height;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = true;
+    state.interactionMessage = `Safe return to quarry floor  •  falls ${state.falls}`;
+  }
+
+  // Keep the camera inside the single-screen frame while smoothing its response.
+  const playerCenterX = player.x + player.width / 2;
+  const playerCenterY = player.y + player.height / 2;
+  state.camera.targetX = Math.max(-state.camera.limitX, Math.min(state.camera.limitX, playerCenterX - state.width / 2));
+  state.camera.targetY = Math.max(-state.camera.limitY, Math.min(state.camera.limitY, playerCenterY - state.height * 0.54));
+  const cameraEase = 1 - Math.pow(0.0001, delta);
+  state.camera.x += (state.camera.targetX - state.camera.x) * cameraEase;
+  state.camera.y += (state.camera.targetY - state.camera.y) * cameraEase;
+
   player.animationTime += delta;
   player.motion = !player.onGround ? "jump" : Math.abs(player.vx) > 20 ? "run" : "idle";
   const centrifuge = getCentrifuge();
-  const playerCenterX = player.x + player.width / 2;
-  const playerCenterY = player.y + player.height / 2;
   const distance = Math.hypot(playerCenterX - centrifuge.x, playerCenterY - centrifuge.y);
   const isNearCentrifuge = distance < centrifuge.radius + 46;
   interactionReadout.classList.toggle("is-ready", isNearCentrifuge);
@@ -480,8 +510,8 @@ function interactWithCentrifuge() {
 
 canvas.addEventListener("click", (event) => {
   const bounds = canvas.getBoundingClientRect();
-  const clickX = event.clientX - bounds.left;
-  const clickY = event.clientY - bounds.top;
+  const clickX = event.clientX - bounds.left + state.camera.x;
+  const clickY = event.clientY - bounds.top + state.camera.y;
   const centrifuge = getCentrifuge();
   if (Math.hypot(clickX - centrifuge.x, clickY - centrifuge.y) < centrifuge.radius) {
     interactWithCentrifuge();
