@@ -18,6 +18,9 @@ const objectiveSpin = document.querySelector("#objective-spin");
 const objectiveCollect = document.querySelector("#objective-collect");
 const tutorialStepLabel = document.querySelector("#tutorial-step-label");
 const tutorialStepText = document.querySelector("#tutorial-step-text");
+const level2Button = document.querySelector("#level2-button");
+const objectiveKicker = document.querySelector("#objective-kicker");
+const objectiveTitle = document.querySelector("#objective-title");
 const gameOverPanel = document.querySelector("#game-over");
 const restartButton = document.querySelector("#restart-button");
 const interactionReadout = document.querySelector("#interaction-readout");
@@ -51,6 +54,7 @@ const state = {
   level: 1,
   tutorialStep: 0,
   jumped: false,
+  levelTarget: 0,
   pathHistory: [],
   shadow: { x: 0, y: 0, visible: false },
   shadowParticles: Array.from({ length: 24 }, (_, index) => ({
@@ -77,6 +81,7 @@ const state = {
     separation: 0,
     separated: false,
     orbitRadius: 0,
+    targetIndex: index % 2,
     x: 0,
     y: 0,
   })),
@@ -140,11 +145,28 @@ function getPlatforms() {
 }
 
 function getCentrifuge() {
-  return {
+  return getCentrifuges()[0];
+}
+
+function getCentrifuges() {
+  if (state.level === 2) {
+    return [
+      { x: state.width * 0.3, y: state.height * 0.5, radius: Math.min(state.width, state.height) * 0.135 },
+      { x: state.width * 0.7, y: state.height * 0.5, radius: Math.min(state.width, state.height) * 0.135 },
+    ];
+  }
+  return [{
     x: state.width * 0.5,
     y: state.height * 0.53,
     radius: Math.min(state.width, state.height) * 0.18,
-  };
+  }];
+}
+
+function getNearestCentrifuge(x, y) {
+  return getCentrifuges().reduce((nearest, centrifuge) => {
+    const distance = Math.hypot(x - centrifuge.x, y - centrifuge.y);
+    return distance < nearest.distance ? { centrifuge, distance } : nearest;
+  }, { centrifuge: getCentrifuges()[0], distance: Infinity }).centrifuge;
 }
 
 function resetOreParticle(particle, index = 0) {
@@ -156,33 +178,40 @@ function resetOreParticle(particle, index = 0) {
   particle.separation = 0;
   particle.separated = false;
   particle.orbitRadius = 0;
+  particle.targetIndex = index % getCentrifuges().length;
 }
 
 function updateOreParticles(delta) {
-  const centrifuge = getCentrifuge();
+  const centrifuges = getCentrifuges();
+  const particleTarget = (particle) => centrifuges[particle.targetIndex % centrifuges.length];
+  const centrifuge = centrifuges[0];
   const inputX = centrifuge.radius * 0.82;
   const inputY = -centrifuge.radius * 0.05;
-  const spin = state.drumVelocity || Math.sin(state.elapsed * 0.45) * 0.8;
 
   state.oreParticles.forEach((particle, index) => {
     const ore = ORE_TYPES[particle.typeIndex];
+    const target = particleTarget(particle);
+    const spin = state.drumVelocity || Math.sin(state.elapsed * 0.45) * 0.8;
     particle.lifetime += delta;
     if (particle.progress < 1) {
       // Dense ore feeds more slowly into the drum; light ore enters quickly.
-      particle.progress += delta * (0.3 + 0.22 / ore.density);
+      const feedMultiplier = state.level === 2 ? 1.8 : 1;
+      particle.progress += delta * feedMultiplier * (0.3 + 0.22 / ore.density);
       const eased = particle.progress * particle.progress * (3 - 2 * particle.progress);
-      particle.x = centrifuge.x + particle.side * inputX * (1 - eased);
-      particle.y = centrifuge.y + inputY * (1 - eased);
+      const sourceX = target.x + particle.side * target.radius * 0.82;
+      const sourceY = target.y - target.radius * 0.05;
+      particle.x = target.x + particle.side * target.radius * 0.82 * (1 - eased);
+      particle.y = target.y + (sourceY - target.y) * (1 - eased);
     } else {
-      const targetRadius = centrifuge.radius * (ore.collector === 0 ? 0.68 : 0.9);
+      const targetRadius = target.radius * (ore.collector === 0 ? 0.68 : 0.9);
       const separationPower = Math.min(1, Math.abs(spin) / 3.2);
       const wasSeparated = particle.separated;
       particle.separation = Math.min(1, particle.separation + separationPower * delta * 0.7);
       particle.separated = particle.separation > 0.92;
       particle.orbitRadius += (targetRadius - particle.orbitRadius) * Math.min(1, delta * (1.5 + separationPower * 4));
       particle.orbitAngle += (0.7 + spin * 0.46) * delta;
-      particle.x = centrifuge.x + Math.cos(particle.orbitAngle) * particle.orbitRadius;
-      particle.y = centrifuge.y + Math.sin(particle.orbitAngle) * particle.orbitRadius;
+      particle.x = target.x + Math.cos(particle.orbitAngle) * particle.orbitRadius;
+      particle.y = target.y + Math.sin(particle.orbitAngle) * particle.orbitRadius;
       if (particle.separated && !wasSeparated) {
         state.separationEffects.push({ x: particle.x, y: particle.y, color: ore.highlight, life: 0, maxLife: 0.55 });
       }
@@ -634,6 +663,26 @@ function drawCentrifugeAssembly(x, y, radius) {
   context.restore();
 }
 
+function drawSplitLanes() {
+  if (state.level !== 2) return;
+  const targets = getCentrifuges();
+  context.save();
+  context.strokeStyle = "rgba(117, 214, 197, 0.22)";
+  context.setLineDash([8, 12]);
+  context.lineWidth = 2;
+  targets.forEach((target, index) => {
+    context.beginPath();
+    context.moveTo(state.width * 0.5, state.height * 0.92);
+    context.lineTo(target.x, target.y + target.radius * 1.2);
+    context.stroke();
+    context.fillStyle = index === 0 ? "#ffb85c" : "#75c7ff";
+    context.font = "10px Consolas, monospace";
+    context.textAlign = "center";
+    context.fillText(`LANE ${index + 1}`, target.x, target.y + target.radius * 1.45);
+  });
+  context.restore();
+}
+
 function drawQuarry() {
   const { width, height } = state;
   const background = context.createLinearGradient(0, 0, 0, height);
@@ -669,8 +718,8 @@ function drawQuarry() {
   drawObsidianPlatform(width * 0.76, height * 0.7, Math.min(300, width * 0.34), 74, "right");
   drawObsidianPlatform(width * 0.5, height * 0.82, Math.min(460, width * 0.55), 100, "main");
 
-  const centrifuge = getCentrifuge();
-  drawCentrifugeAssembly(centrifuge.x, centrifuge.y, centrifuge.radius);
+  drawSplitLanes();
+  getCentrifuges().forEach((centrifuge) => drawCentrifugeAssembly(centrifuge.x, centrifuge.y, centrifuge.radius));
 
   // Lava channels cutting through the quarry floor.
   drawLavaCrack([[0, height * 0.88], [width * 0.16, height * 0.84], [width * 0.25, height * 0.9], [width * 0.42, height * 0.84]], 3);

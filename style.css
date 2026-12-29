@@ -306,6 +306,23 @@ h1 {
   font-weight: 400;
 }
 
+.tutorial-action {
+  display: block;
+  margin: 0.7rem auto 0;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--accent-bright);
+  color: var(--accent-bright);
+  background: rgba(215, 163, 61, 0.1);
+  cursor: pointer;
+  font: 700 0.58rem Consolas, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.tutorial-action:hover {
+  background: rgba(215, 163, 61, 0.24);
+}
+
 .game-over {
   position: absolute;
   z-index: 4;

@@ -64,8 +64,8 @@
       <p id="interaction-readout" class="interaction-readout" aria-live="polite">Approach the centrifuge</p>
       <p id="separation-readout" class="separation-readout">SEPARATION: IDLE</p>
       <section class="objectives-panel" aria-label="Level objectives">
-        <p class="objectives-panel__eyebrow">LEVEL 01 / QUARRY INITIATION</p>
-        <h2>Machine calibration</h2>
+        <p id="objective-kicker" class="objectives-panel__eyebrow">LEVEL 01 / QUARRY INITIATION</p>
+        <h2 id="objective-title">Machine calibration</h2>
         <ul>
           <li id="objective-feed"><span class="objective-icon">○</span>Feed mixed ore into the drum</li>
           <li id="objective-spin"><span class="objective-icon">○</span>Spin the drum above 1.2 rad/s</li>
@@ -76,6 +76,7 @@
       <section class="tutorial-callout" aria-live="polite">
         <span id="tutorial-step-label">TUTORIAL / STEP 1</span>
         <strong id="tutorial-step-text">Move around the quarry with A/D or the arrow keys.</strong>
+        <button id="level2-button" class="tutorial-action" type="button" hidden>Launch Level 2</button>
       </section>
       <section id="game-over" class="game-over" hidden aria-live="assertive">
         <p class="game-over__eyebrow">QUARRY SIGNAL LOST</p>
