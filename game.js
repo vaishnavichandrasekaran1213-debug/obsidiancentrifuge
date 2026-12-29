@@ -29,6 +29,11 @@ const progressionKey = "obsidian-centrifuge-level1-complete";
 const savedLevel1Complete = localStorage.getItem(progressionKey) === "true";
 const gameOverPanel = document.querySelector("#game-over");
 const restartButton = document.querySelector("#restart-button");
+const gameOverEyebrow = document.querySelector("#game-over-eyebrow");
+const gameOverTitle = document.querySelector("#game-over-title");
+const gameOverMessage = document.querySelector("#game-over-message");
+const victoryPanel = document.querySelector("#victory-panel");
+const continueButton = document.querySelector("#continue-button");
 const interactionReadout = document.querySelector("#interaction-readout");
 const separationReadout = document.querySelector("#separation-readout");
 
@@ -57,6 +62,7 @@ const state = {
   oreBonus: 0,
   health: 100,
   gameOver: false,
+  victory: false,
   level: 1,
   level1Complete: savedLevel1Complete,
   tutorialStep: 0,
@@ -403,14 +409,34 @@ function updateShadowHazard() {
 }
 
 function triggerLoseCondition() {
-  if (state.gameOver) return;
+  if (state.gameOver || state.victory) return;
   state.gameOver = true;
   state.health = 0;
+  gameOverEyebrow.textContent = state.level === 2 && state.elapsed >= 75 ? "CRITICAL OBJECTIVE FAILED" : "QUARRY SIGNAL LOST";
+  gameOverTitle.textContent = state.level === 2 && state.elapsed >= 75 ? "Calibration expired" : "Shadow contact";
+  gameOverMessage.textContent = state.level === 2 && state.elapsed >= 75
+    ? "The split-feed trial timed out before all required ore batches were separated."
+    : "The replay hazard reached your path.";
   gameOverPanel.hidden = false;
+}
+
+function requiredOreCount() {
+  return state.level === 2 ? 3 : 1;
+}
+
+function triggerVictory() {
+  if (state.gameOver || state.victory || state.separatedOre < requiredOreCount()) return;
+  state.victory = true;
+  if (state.level === 1) {
+    state.level1Complete = true;
+    localStorage.setItem(progressionKey, "true");
+  }
+  victoryPanel.hidden = false;
 }
 
 function restartRun() {
   state.gameOver = false;
+  state.victory = false;
   state.health = 100;
   state.tutorialStep = 0;
   state.jumped = false;
@@ -429,11 +455,13 @@ function restartRun() {
   state.player.vy = 0;
   state.player.onGround = true;
   gameOverPanel.hidden = true;
+  victoryPanel.hidden = true;
 }
 
 function startLevelTwo() {
   if (!state.level1Complete) return;
   state.level = 2;
+  state.victory = false;
   state.tutorialStep = 0;
   state.jumped = false;
   state.health = 100;
@@ -455,6 +483,7 @@ function startLevelTwo() {
     particle.separated = false;
   });
   level2Button.hidden = true;
+  victoryPanel.hidden = true;
 }
 
 function startLevelOne() {
@@ -914,7 +943,7 @@ function drawPlayer() {
 }
 
 function update(delta) {
-  if (state.gameOver) return;
+  if (state.gameOver || state.victory) return;
   const direction = { x: 0, y: 0 };
   if (state.keys.has("ArrowLeft") || state.keys.has("a")) direction.x -= 1;
   if (state.keys.has("ArrowRight") || state.keys.has("d")) direction.x += 1;
@@ -1037,6 +1066,8 @@ function update(delta) {
   state.drumVelocity = Math.max(-7.5, Math.min(7.5, state.drumVelocity));
   state.drumRotation += state.drumVelocity * delta;
   updateOreParticles(delta);
+  if (state.level === 2 && state.elapsed >= 75 && state.separatedOre < requiredOreCount()) triggerLoseCondition();
+  triggerVictory();
   const separationActive = Math.abs(state.drumVelocity) > 1.2;
   separationReadout.classList.toggle("is-active", separationActive);
   separationReadout.textContent = separationActive
@@ -1097,6 +1128,7 @@ window.addEventListener("keyup", (event) => {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && state.gameOver) restartRun();
+  if (event.key === "Enter" && state.victory) continueToLevelSelect();
   if (event.key === "2" && state.level === 1) startLevelTwo();
   if (event.key === "1" && state.level === 2) startLevelOne();
 });
@@ -1104,6 +1136,13 @@ restartButton.addEventListener("click", restartRun);
 level2Button.addEventListener("click", startLevelTwo);
 level1Select.addEventListener("click", startLevelOne);
 level2Select.addEventListener("click", startLevelTwo);
+continueButton.addEventListener("click", continueToLevelSelect);
+
+function continueToLevelSelect() {
+  victoryPanel.hidden = true;
+  state.victory = false;
+  startLevelOne();
+}
 
 function interactWithCentrifuge() {
   const player = state.player;

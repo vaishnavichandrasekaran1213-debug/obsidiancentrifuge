@@ -438,6 +438,21 @@ h1 {
   background: rgba(215, 163, 61, 0.22);
 }
 
+.victory-panel {
+  border-color: rgba(117, 214, 197, 0.72);
+  box-shadow: 0 0 42px rgba(0, 0, 0, 0.8), inset 0 0 30px rgba(45, 142, 128, 0.18);
+}
+
+.victory-panel .game-over__eyebrow {
+  color: #75d6c5;
+}
+
+.victory-panel button {
+  border-color: #75d6c5;
+  color: #75d6c5;
+  background: rgba(117, 214, 197, 0.1);
+}
+
 .separation-meter__track span {
   width: 0%;
   background: linear-gradient(90deg, #ff7628, #ffd16a, #5aa8d1);

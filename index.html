@@ -84,10 +84,16 @@
         <button id="level2-button" class="tutorial-action" type="button" hidden>Launch Level 2</button>
       </section>
       <section id="game-over" class="game-over" hidden aria-live="assertive">
-        <p class="game-over__eyebrow">QUARRY SIGNAL LOST</p>
-        <h2>Shadow contact</h2>
-        <p>The replay hazard reached your path.</p>
+        <p id="game-over-eyebrow" class="game-over__eyebrow">QUARRY SIGNAL LOST</p>
+        <h2 id="game-over-title">Shadow contact</h2>
+        <p id="game-over-message">The replay hazard reached your path.</p>
         <button id="restart-button" type="button">Restart run <kbd>ENTER</kbd></button>
+      </section>
+      <section id="victory-panel" class="game-over victory-panel" hidden aria-live="assertive">
+        <p class="game-over__eyebrow">QUARRY OBJECTIVE COMPLETE</p>
+        <h2>Separation successful</h2>
+        <p>Every required ore batch reached its correct collector ring.</p>
+        <button id="continue-button" type="button">Return to level select</button>
       </section>
       <aside class="ore-legend" aria-label="Mixed ore densities">
         <p class="ore-legend__title">ORE MIX / DENSITY</p>
