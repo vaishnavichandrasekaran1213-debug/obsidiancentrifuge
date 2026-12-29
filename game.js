@@ -116,6 +116,10 @@ function updateMachineAudio() {
 
 function hideMenu() {
   ensureAudio();
+  if (!state.hasStarted) state.elapsed = 0;
+  if (state.hasStarted && state.menuTimeSnapshot !== null) state.elapsed = state.menuTimeSnapshot;
+  state.menuTimeSnapshot = null;
+  state.hasStarted = true;
   state.inMenu = false;
   mainMenu.hidden = true;
   state.transition = 1;
@@ -126,6 +130,7 @@ function showMenuPanel(panel) {
 }
 
 function showMainMenu() {
+  if (!state.inMenu) state.menuTimeSnapshot = state.elapsed;
   state.inMenu = true;
   mainMenu.hidden = false;
   showMenuPanel(null);
@@ -183,6 +188,8 @@ const state = {
   gameOver: false,
   victory: false,
   inMenu: true,
+  hasStarted: false,
+  menuTimeSnapshot: null,
   level: 1,
   level1Complete: savedLevel1Complete,
   tutorialStep: 0,
