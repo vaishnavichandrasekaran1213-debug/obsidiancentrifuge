@@ -27,6 +27,87 @@ const level2Lock = document.querySelector("#level2-lock");
 
 const progressionKey = "obsidian-centrifuge-level1-complete";
 const savedLevel1Complete = localStorage.getItem(progressionKey) === "true";
+
+const audio = {
+  context: null,
+  master: null,
+  machineOscillator: null,
+  machineGain: null,
+  started: false,
+  lastSeparated: 0,
+};
+
+function ensureAudio() {
+  if (!audio.context) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    audio.context = new AudioContext();
+    audio.master = audio.context.createGain();
+    audio.master.gain.value = 0.22;
+    audio.master.connect(audio.context.destination);
+
+    const ambienceBuffer = audio.context.createBuffer(1, audio.context.sampleRate * 2, audio.context.sampleRate);
+    const ambienceData = ambienceBuffer.getChannelData(0);
+    for (let index = 0; index < ambienceData.length; index += 1) {
+      ambienceData[index] = (Math.random() * 2 - 1) * 0.25;
+    }
+    const ambience = audio.context.createBufferSource();
+    const ambienceFilter = audio.context.createBiquadFilter();
+    const ambienceGain = audio.context.createGain();
+    ambience.buffer = ambienceBuffer;
+    ambience.loop = true;
+    ambienceFilter.type = "lowpass";
+    ambienceFilter.frequency.value = 420;
+    ambienceGain.gain.value = 0.12;
+    ambience.connect(ambienceFilter).connect(ambienceGain).connect(audio.master);
+    ambience.start();
+
+    const rumble = audio.context.createOscillator();
+    const rumbleGain = audio.context.createGain();
+    rumble.type = "sine";
+    rumble.frequency.value = 43;
+    rumbleGain.gain.value = 0.045;
+    rumble.connect(rumbleGain).connect(audio.master);
+    rumble.start();
+
+    audio.machineOscillator = audio.context.createOscillator();
+    audio.machineGain = audio.context.createGain();
+    audio.machineOscillator.type = "sawtooth";
+    audio.machineOscillator.frequency.value = 90;
+    audio.machineGain.gain.value = 0;
+    audio.machineOscillator.connect(audio.machineGain).connect(audio.master);
+    audio.machineOscillator.start();
+  }
+  if (audio.context.state === "suspended") audio.context.resume();
+  audio.started = true;
+}
+
+function playTone(frequency, duration, type = "sine", volume = 0.08, delay = 0) {
+  if (!audio.started || !audio.context) return;
+  const start = audio.context.currentTime + delay;
+  const oscillator = audio.context.createOscillator();
+  const gain = audio.context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  gain.gain.setValueAtTime(0.001, start);
+  gain.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+  oscillator.connect(gain).connect(audio.master);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.03);
+}
+
+function playCollectionSound() {
+  playTone(520, 0.12, "triangle", 0.08);
+  playTone(780, 0.18, "triangle", 0.06, 0.08);
+}
+
+function updateMachineAudio() {
+  if (!audio.started || !audio.machineOscillator) return;
+  const speed = Math.abs(state.drumVelocity);
+  audio.machineOscillator.frequency.setTargetAtTime(90 + speed * 22, audio.context.currentTime, 0.04);
+  audio.machineGain.gain.setTargetAtTime(Math.min(0.075, speed * 0.009), audio.context.currentTime, 0.06);
+}
 const gameOverPanel = document.querySelector("#game-over");
 const restartButton = document.querySelector("#restart-button");
 const gameOverEyebrow = document.querySelector("#game-over-eyebrow");
@@ -247,6 +328,8 @@ function shatterPlatform(platform) {
   if (!platformState || platformState.cracking || platformState.broken) return;
   platformState.cracking = true;
   platformState.timer = 0.75;
+  playTone(110, 0.35, "sawtooth", 0.12);
+  playTone(62, 0.5, "triangle", 0.08, 0.04);
   for (let index = 0; index < 14; index += 1) {
     state.debris.push({
       x: platform.x + (index / 13) * platform.width,
@@ -418,6 +501,8 @@ function triggerLoseCondition() {
     ? "The split-feed trial timed out before all required ore batches were separated."
     : "The replay hazard reached your path.";
   gameOverPanel.hidden = false;
+  playTone(120, 0.5, "sawtooth", 0.12);
+  playTone(58, 0.8, "sine", 0.1, 0.08);
 }
 
 function requiredOreCount() {
@@ -432,12 +517,17 @@ function triggerVictory() {
     localStorage.setItem(progressionKey, "true");
   }
   victoryPanel.hidden = false;
+  playTone(440, 0.14, "triangle", 0.08);
+  playTone(660, 0.18, "triangle", 0.08, 0.12);
+  playTone(880, 0.3, "triangle", 0.07, 0.26);
 }
 
 function restartRun() {
   state.gameOver = false;
   state.victory = false;
   state.health = 100;
+  state.separatedOre = 0;
+  audio.lastSeparated = 0;
   state.tutorialStep = 0;
   state.jumped = false;
   state.elapsed = 0;
@@ -465,6 +555,8 @@ function startLevelTwo() {
   state.tutorialStep = 0;
   state.jumped = false;
   state.health = 100;
+  state.separatedOre = 0;
+  audio.lastSeparated = 0;
   state.separatedOre = 0;
   state.elapsed = 0;
   state.pathHistory.length = 0;
@@ -1066,6 +1158,11 @@ function update(delta) {
   state.drumVelocity = Math.max(-7.5, Math.min(7.5, state.drumVelocity));
   state.drumRotation += state.drumVelocity * delta;
   updateOreParticles(delta);
+  updateMachineAudio();
+  if (state.separatedOre > audio.lastSeparated) {
+    audio.lastSeparated = state.separatedOre;
+    playCollectionSound();
+  }
   if (state.level === 2 && state.elapsed >= 75 && state.separatedOre < requiredOreCount()) triggerLoseCondition();
   triggerVictory();
   const separationActive = Math.abs(state.drumVelocity) > 1.2;
@@ -1115,6 +1212,7 @@ function frame(timestamp) {
 
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (event) => {
+  ensureAudio();
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if ((key === " " || key === "ArrowUp" || key === "w") && !event.repeat) {
     state.jumpQueued = true;
@@ -1167,6 +1265,7 @@ function rotateDensityDrum(direction) {
 }
 
 canvas.addEventListener("click", (event) => {
+  ensureAudio();
   const bounds = canvas.getBoundingClientRect();
   const clickX = event.clientX - bounds.left + state.camera.x;
   const clickY = event.clientY - bounds.top + state.camera.y;
