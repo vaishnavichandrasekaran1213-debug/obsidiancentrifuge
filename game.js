@@ -21,6 +21,12 @@ const tutorialStepText = document.querySelector("#tutorial-step-text");
 const level2Button = document.querySelector("#level2-button");
 const objectiveKicker = document.querySelector("#objective-kicker");
 const objectiveTitle = document.querySelector("#objective-title");
+const level1Select = document.querySelector("#level1-select");
+const level2Select = document.querySelector("#level2-select");
+const level2Lock = document.querySelector("#level2-lock");
+
+const progressionKey = "obsidian-centrifuge-level1-complete";
+const savedLevel1Complete = localStorage.getItem(progressionKey) === "true";
 const gameOverPanel = document.querySelector("#game-over");
 const restartButton = document.querySelector("#restart-button");
 const interactionReadout = document.querySelector("#interaction-readout");
@@ -52,6 +58,7 @@ const state = {
   health: 100,
   gameOver: false,
   level: 1,
+  level1Complete: savedLevel1Complete,
   tutorialStep: 0,
   jumped: false,
   levelTarget: 0,
@@ -425,6 +432,7 @@ function restartRun() {
 }
 
 function startLevelTwo() {
+  if (!state.level1Complete) return;
   state.level = 2;
   state.tutorialStep = 0;
   state.jumped = false;
@@ -447,6 +455,14 @@ function startLevelTwo() {
     particle.separated = false;
   });
   level2Button.hidden = true;
+}
+
+function startLevelOne() {
+  state.level = 1;
+  restartRun();
+  state.level = 1;
+  level1Select.classList.add("is-active");
+  level2Select.classList.remove("is-active");
 }
 
 function drawMountainRange(baseY, height, color, offset) {
@@ -980,11 +996,16 @@ function update(delta) {
   const distance = Math.hypot(playerCenterX - centrifuge.x, playerCenterY - centrifuge.y);
   const isNearCentrifuge = distance < centrifuge.radius + 46;
   if (state.level === 1) {
+    if (state.level1Complete && state.tutorialStep < 5) state.tutorialStep = 5;
     if (state.tutorialStep === 0 && Math.abs(player.x + player.width / 2 - state.width * 0.5) > 70) state.tutorialStep = 1;
     if (state.tutorialStep === 1 && state.jumped) state.tutorialStep = 2;
     if (state.tutorialStep === 2 && isNearCentrifuge) state.tutorialStep = 3;
     if (state.tutorialStep === 3 && Math.abs(state.drumVelocity) > 1.2) state.tutorialStep = 4;
     if (state.tutorialStep === 4 && state.separatedOre > 0) state.tutorialStep = 5;
+    if (state.tutorialStep >= 5 && !state.level1Complete) {
+      state.level1Complete = true;
+      localStorage.setItem(progressionKey, "true");
+    }
   } else {
     if (state.tutorialStep === 0 && isNearCentrifuge) state.tutorialStep = 1;
     if (state.tutorialStep === 1 && Math.abs(state.drumVelocity) > 1.2) state.tutorialStep = 2;
@@ -996,6 +1017,10 @@ function update(delta) {
   tutorialStepLabel.textContent = state.level === 1 && state.tutorialStep >= 5 ? "LEVEL 1 COMPLETE" : `LEVEL ${state.level} / STEP ${state.tutorialStep + 1}`;
   tutorialStepText.textContent = tutorialSteps[state.tutorialStep];
   level2Button.hidden = !(state.level === 1 && state.tutorialStep >= 5);
+  level2Select.disabled = !state.level1Complete;
+  level2Lock.textContent = state.level1Complete ? "UNLOCKED" : "LOCKED";
+  level1Select.classList.toggle("is-active", state.level === 1);
+  level2Select.classList.toggle("is-active", state.level === 2);
   objectiveKicker.textContent = state.level === 1 ? "LEVEL 01 / QUARRY INITIATION" : "LEVEL 02 / SPLIT-FEED TRIAL";
   objectiveTitle.textContent = state.level === 1 ? "Machine calibration" : "Twin-lane calibration";
   interactionReadout.classList.toggle("is-ready", isNearCentrifuge);
@@ -1073,9 +1098,12 @@ window.addEventListener("keyup", (event) => {
 window.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && state.gameOver) restartRun();
   if (event.key === "2" && state.level === 1) startLevelTwo();
+  if (event.key === "1" && state.level === 2) startLevelOne();
 });
 restartButton.addEventListener("click", restartRun);
 level2Button.addEventListener("click", startLevelTwo);
+level1Select.addEventListener("click", startLevelOne);
+level2Select.addEventListener("click", startLevelTwo);
 
 function interactWithCentrifuge() {
   const player = state.player;

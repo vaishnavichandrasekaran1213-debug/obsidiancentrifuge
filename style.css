@@ -253,6 +253,63 @@ h1 {
   color: #75d6c5;
 }
 
+.level-select {
+  position: absolute;
+  z-index: 2;
+  right: clamp(1rem, 3vw, 2.2rem);
+  top: clamp(10rem, 27vh, 15rem);
+  display: grid;
+  gap: 0.35rem;
+  width: min(15rem, 25vw);
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  background: rgba(10, 11, 13, 0.7);
+}
+
+.level-select__eyebrow {
+  margin: 0 0 0.15rem;
+  color: var(--muted);
+  font: 700 0.55rem Consolas, monospace;
+  letter-spacing: 0.15em;
+}
+
+.level-select__button {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  border: 1px solid transparent;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  font: 0.61rem Consolas, monospace;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.level-select__button span {
+  color: var(--accent);
+}
+
+.level-select__button b {
+  margin-left: auto;
+  color: #777a7c;
+  font-size: 0.48rem;
+  font-weight: 400;
+}
+
+.level-select__button.is-active,
+.level-select__button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.level-select__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
 .tutorial-strip {
   position: absolute;
   z-index: 2;
@@ -545,6 +602,12 @@ kbd {
     top: 10rem;
     width: 12.5rem;
     padding: 0.6rem;
+  }
+
+  .level-select {
+    top: 16.5rem;
+    width: 12.5rem;
+    padding: 0.55rem;
   }
 
   .objectives-panel h2 {
