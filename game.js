@@ -35,6 +35,7 @@ const audio = {
   machineGain: null,
   started: false,
   lastSeparated: 0,
+  muted: false,
 };
 
 function triggerScreenShake(amount = 5) {
@@ -87,7 +88,7 @@ function ensureAudio() {
 }
 
 function playTone(frequency, duration, type = "sine", volume = 0.08, delay = 0) {
-  if (!audio.started || !audio.context) return;
+  if (!audio.started || !audio.context || audio.muted) return;
   const start = audio.context.currentTime + delay;
   const oscillator = audio.context.createOscillator();
   const gain = audio.context.createGain();
@@ -112,6 +113,28 @@ function updateMachineAudio() {
   audio.machineOscillator.frequency.setTargetAtTime(90 + speed * 22, audio.context.currentTime, 0.04);
   audio.machineGain.gain.setTargetAtTime(Math.min(0.075, speed * 0.009), audio.context.currentTime, 0.06);
 }
+
+function hideMenu() {
+  ensureAudio();
+  state.inMenu = false;
+  mainMenu.hidden = true;
+  state.transition = 1;
+}
+
+function showMenuPanel(panel) {
+  [menuLevels, menuControls, menuSettings].forEach((item) => { item.hidden = item !== panel; });
+}
+
+function showMainMenu() {
+  state.inMenu = true;
+  mainMenu.hidden = false;
+  showMenuPanel(null);
+}
+
+function syncMenuLevelState() {
+  menuLevel2.disabled = !state.level1Complete;
+  menuLevel2.querySelector("span").textContent = state.level1Complete ? "UNLOCKED" : "LOCKED";
+}
 const gameOverPanel = document.querySelector("#game-over");
 const restartButton = document.querySelector("#restart-button");
 const gameOverEyebrow = document.querySelector("#game-over-eyebrow");
@@ -119,6 +142,17 @@ const gameOverTitle = document.querySelector("#game-over-title");
 const gameOverMessage = document.querySelector("#game-over-message");
 const victoryPanel = document.querySelector("#victory-panel");
 const continueButton = document.querySelector("#continue-button");
+const mainMenu = document.querySelector("#main-menu");
+const menuPlay = document.querySelector("#menu-play");
+const menuLevelsButton = document.querySelector("#menu-levels-button");
+const menuControlsButton = document.querySelector("#menu-controls-button");
+const menuSettingsButton = document.querySelector("#menu-settings-button");
+const menuLevels = document.querySelector("#menu-levels");
+const menuControls = document.querySelector("#menu-controls");
+const menuSettings = document.querySelector("#menu-settings");
+const menuLevel1 = document.querySelector("#menu-level1");
+const menuLevel2 = document.querySelector("#menu-level2");
+const menuAudioToggle = document.querySelector("#menu-audio-toggle");
 const interactionReadout = document.querySelector("#interaction-readout");
 const separationReadout = document.querySelector("#separation-readout");
 
@@ -148,6 +182,7 @@ const state = {
   health: 100,
   gameOver: false,
   victory: false,
+  inMenu: true,
   level: 1,
   level1Complete: savedLevel1Complete,
   tutorialStep: 0,
@@ -563,6 +598,7 @@ function restartRun() {
 
 function startLevelTwo() {
   if (!state.level1Complete) return;
+  hideMenu();
   state.level = 2;
   state.transition = 1;
   state.victory = false;
@@ -593,6 +629,7 @@ function startLevelTwo() {
 }
 
 function startLevelOne() {
+  hideMenu();
   state.level = 1;
   state.transition = 1;
   restartRun();
@@ -1072,6 +1109,10 @@ function drawPlayer() {
 }
 
 function update(delta) {
+  if (state.inMenu) {
+    syncMenuLevelState();
+    return;
+  }
   if (state.gameOver || state.victory) return;
   const direction = { x: 0, y: 0 };
   if (state.keys.has("ArrowLeft") || state.keys.has("a")) direction.x -= 1;
@@ -1260,6 +1301,7 @@ function frame(timestamp) {
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (event) => {
   ensureAudio();
+  if (state.inMenu) return;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if ((key === " " || key === "ArrowUp" || key === "w") && !event.repeat) {
     state.jumpQueued = true;
@@ -1272,6 +1314,7 @@ window.addEventListener("keyup", (event) => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !state.inMenu && !state.gameOver && !state.victory) showMainMenu();
   if (event.key === "Enter" && state.gameOver) restartRun();
   if (event.key === "Enter" && state.victory) continueToLevelSelect();
   if (event.key === "2" && state.level === 1) startLevelTwo();
@@ -1282,6 +1325,19 @@ level2Button.addEventListener("click", startLevelTwo);
 level1Select.addEventListener("click", startLevelOne);
 level2Select.addEventListener("click", startLevelTwo);
 continueButton.addEventListener("click", continueToLevelSelect);
+menuPlay.addEventListener("click", hideMenu);
+menuLevelsButton.addEventListener("click", () => showMenuPanel(menuLevels));
+menuControlsButton.addEventListener("click", () => showMenuPanel(menuControls));
+menuSettingsButton.addEventListener("click", () => showMenuPanel(menuSettings));
+document.querySelectorAll(".menu-panel__back").forEach((button) => button.addEventListener("click", () => showMenuPanel(null)));
+menuLevel1.addEventListener("click", startLevelOne);
+menuLevel2.addEventListener("click", startLevelTwo);
+menuAudioToggle.addEventListener("click", () => {
+  ensureAudio();
+  audio.muted = !audio.muted;
+  if (audio.master) audio.master.gain.setTargetAtTime(audio.muted ? 0 : 0.22, audio.context.currentTime, 0.03);
+  menuAudioToggle.querySelector("span").textContent = audio.muted ? "OFF" : "ON";
+});
 
 function continueToLevelSelect() {
   victoryPanel.hidden = true;

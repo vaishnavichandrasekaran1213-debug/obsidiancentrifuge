@@ -13,6 +13,50 @@
         Your browser does not support HTML5 canvas.
       </canvas>
 
+      <section id="main-menu" class="main-menu" aria-label="Main menu">
+        <div class="main-menu__backdrop"></div>
+        <div class="main-menu__content">
+          <p class="main-menu__eyebrow">QUARRY SECTOR 07 / FIELD OPERATIONS</p>
+          <div class="title-logo" aria-label="Obsidian Centrifuge">
+            <span class="title-logo__glyph">◆</span>
+            <h1>OBSIDIAN<br /><em>CENTRIFUGE</em></h1>
+          </div>
+          <p class="main-menu__tagline">Separate what sleeps beneath the glass.</p>
+
+          <nav class="main-menu__nav" aria-label="Main menu options">
+            <button id="menu-play" class="menu-button menu-button--primary" type="button">Play</button>
+            <button id="menu-levels-button" class="menu-button" type="button">Level Select</button>
+            <button id="menu-controls-button" class="menu-button" type="button">Controls</button>
+            <button id="menu-settings-button" class="menu-button" type="button">Settings</button>
+          </nav>
+
+          <section id="menu-levels" class="menu-panel" hidden>
+            <h2>Level Select</h2>
+            <button id="menu-level1" class="menu-panel__option" type="button"><strong>01</strong> Quarry initiation <span>READY</span></button>
+            <button id="menu-level2" class="menu-panel__option" type="button" disabled><strong>02</strong> Split-feed trial <span>LOCKED</span></button>
+            <button class="menu-panel__back" type="button">Back</button>
+          </section>
+
+          <section id="menu-controls" class="menu-panel" hidden>
+            <h2>Controls</h2>
+            <p><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd><span>Move</span></p>
+            <p><kbd>SPACE</kbd><span>Jump</span></p>
+            <p><kbd>Q</kbd><kbd>R</kbd><span>Rotate density drum</span></p>
+            <p><kbd>E</kbd><span>Interact</span></p>
+            <p><kbd>CLICK</kbd><span>Control centrifuge</span></p>
+            <button class="menu-panel__back" type="button">Back</button>
+          </section>
+
+          <section id="menu-settings" class="menu-panel" hidden>
+            <h2>Settings</h2>
+            <button id="menu-audio-toggle" class="menu-panel__option" type="button">Audio <span>ON</span></button>
+            <p class="menu-panel__note">Audio starts after your first interaction with the quarry.</p>
+            <button class="menu-panel__back" type="button">Back</button>
+          </section>
+          <p class="main-menu__version">VITRIC-EDGE SYSTEMS / BUILD 0.19</p>
+        </div>
+      </section>
+
       <header class="hud hud--top">
         <div class="brand-lockup">
           <span class="brand-mark" aria-hidden="true">◆</span>
