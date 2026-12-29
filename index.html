@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0c0d0f" />
+    <title>Obsidian Centrifuge</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="game-shell" aria-label="Obsidian Centrifuge game">
+      <canvas id="game-canvas" aria-label="Game canvas">
+        Your browser does not support HTML5 canvas.
+      </canvas>
+
+      <header class="hud hud--top">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">◆</span>
+          <div>
+            <p class="eyebrow">QUARRY SECTOR 07</p>
+            <h1>Obsidian Centrifuge</h1>
+          </div>
+        </div>
+        <div class="status-cluster" aria-label="Quarry status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>CORE ONLINE</span>
+        </div>
+      </header>
+
+      <section class="hud hud--bottom" aria-label="Game telemetry">
+        <div class="readout">
+          <span class="readout__label">DEPTH</span>
+          <strong id="depth-readout">00.0m</strong>
+        </div>
+        <div class="readout">
+          <span class="readout__label">ORE YIELD</span>
+          <strong id="ore-readout">000</strong>
+        </div>
+        <p class="control-hint">Move with <kbd>WASD</kbd> or <kbd>ARROW KEYS</kbd></p>
+      </section>
+    </main>
+
+    <script type="module" src="game.js"></script>
+  </body>
+</html>
