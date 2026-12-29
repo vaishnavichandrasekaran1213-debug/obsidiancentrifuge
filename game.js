@@ -8,6 +8,11 @@ const context = canvas.getContext("2d");
 const depthReadout = document.querySelector("#depth-readout");
 const oreReadout = document.querySelector("#ore-readout");
 
+const random = (seed) => {
+  const value = Math.sin(seed * 12.9898) * 43758.5453;
+  return value - Math.floor(value);
+};
+
 const state = {
   width: 0,
   height: 0,
@@ -17,11 +22,13 @@ const state = {
   keys: new Set(),
   player: { x: 0, y: 0, radius: 18, speed: 180 },
   ore: 0,
-};
-
-const random = (seed) => {
-  const value = Math.sin(seed * 12.9898) * 43758.5453;
-  return value - Math.floor(value);
+  particles: Array.from({ length: 90 }, (_, index) => ({
+    x: random(index + 20),
+    y: random(index + 120),
+    size: 0.7 + random(index + 220) * 2.2,
+    speed: 0.08 + random(index + 320) * 0.22,
+    drift: (random(index + 420) - 0.5) * 0.3,
+  })),
 };
 
 function resizeCanvas() {
@@ -39,31 +46,142 @@ function resizeCanvas() {
   }
 }
 
+function drawMountainRange(baseY, height, color, offset) {
+  const { width } = state;
+  context.beginPath();
+  context.moveTo(0, baseY);
+  for (let x = -80; x <= width + 80; x += 80) {
+    const peak = baseY - height * (0.35 + random(x + offset) * 0.65);
+    context.lineTo(x + 40, peak);
+    context.lineTo(x + 100, baseY);
+  }
+  context.lineTo(width, state.height);
+  context.lineTo(0, state.height);
+  context.closePath();
+  context.fillStyle = color;
+  context.fill();
+}
+
+function drawLavaCrack(points, width = 2) {
+  context.save();
+  context.shadowColor = "#ff7a20";
+  context.shadowBlur = 14;
+  context.strokeStyle = "rgba(255, 105, 24, 0.95)";
+  context.lineWidth = width;
+  context.lineCap = "round";
+  context.beginPath();
+  points.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
+  context.stroke();
+  context.shadowBlur = 3;
+  context.strokeStyle = "#ffd36a";
+  context.lineWidth = Math.max(1, width * 0.34);
+  context.stroke();
+  context.restore();
+}
+
+function drawObsidianPlatform(x, y, platformWidth, platformHeight) {
+  const gradient = context.createLinearGradient(x, y, x, y + platformHeight);
+  gradient.addColorStop(0, "#394044");
+  gradient.addColorStop(0.32, "#151a1d");
+  gradient.addColorStop(1, "#080a0c");
+  context.save();
+  context.shadowColor = "rgba(0, 0, 0, 0.8)";
+  context.shadowBlur = 18;
+  context.fillStyle = gradient;
+  context.beginPath();
+  context.moveTo(x - platformWidth / 2, y + 7);
+  context.lineTo(x - platformWidth * 0.36, y - 7);
+  context.lineTo(x + platformWidth * 0.34, y - 5);
+  context.lineTo(x + platformWidth / 2, y + 8);
+  context.lineTo(x + platformWidth * 0.38, y + platformHeight);
+  context.lineTo(x - platformWidth * 0.42, y + platformHeight - 2);
+  context.closePath();
+  context.fill();
+  context.shadowBlur = 0;
+  context.strokeStyle = "rgba(151, 174, 178, 0.38)";
+  context.stroke();
+  drawLavaCrack([[x - platformWidth * 0.18, y], [x - platformWidth * 0.11, y + 17], [x - platformWidth * 0.02, y + 27]], 1.5);
+  context.restore();
+}
+
+function drawCrystal(x, y, size, color) {
+  context.save();
+  context.translate(x, y);
+  context.shadowColor = color;
+  context.shadowBlur = 18;
+  context.fillStyle = color;
+  context.globalAlpha = 0.82;
+  context.beginPath();
+  context.moveTo(0, -size);
+  context.lineTo(size * 0.48, -size * 0.2);
+  context.lineTo(size * 0.28, size);
+  context.lineTo(-size * 0.35, size * 0.7);
+  context.lineTo(-size * 0.5, -size * 0.25);
+  context.closePath();
+  context.fill();
+  context.globalAlpha = 0.5;
+  context.fillStyle = "#ffffff";
+  context.beginPath();
+  context.moveTo(0, -size * 0.78);
+  context.lineTo(size * 0.13, size * 0.45);
+  context.lineTo(-size * 0.08, size * 0.35);
+  context.closePath();
+  context.fill();
+  context.restore();
+}
+
 function drawQuarry() {
   const { width, height } = state;
   const background = context.createLinearGradient(0, 0, 0, height);
-  background.addColorStop(0, "#252728");
-  background.addColorStop(0.55, "#17191a");
-  background.addColorStop(1, "#090a0b");
+  background.addColorStop(0, "#1b2730");
+  background.addColorStop(0.48, "#201c1d");
+  background.addColorStop(1, "#0b090a");
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
 
-  // Stratified quarry walls.
-  for (let layer = 0; layer < 8; layer += 1) {
-    const y = height * 0.16 + layer * height * 0.105;
+  // Atmospheric volcanic mountain layers.
+  drawMountainRange(height * 0.55, height * 0.38, "#10161b", 14);
+  drawMountainRange(height * 0.67, height * 0.3, "#171719", 42);
+  drawMountainRange(height * 0.8, height * 0.22, "#211b1a", 74);
+
+  // Faceted quarry walls.
+  context.fillStyle = "rgba(55, 47, 44, 0.72)";
+  context.beginPath();
+  context.moveTo(0, height * 0.35);
+  context.lineTo(width * 0.18, height * 0.43);
+  context.lineTo(width * 0.3, height * 0.36);
+  context.lineTo(width * 0.43, height * 0.53);
+  context.lineTo(width * 0.6, height * 0.41);
+  context.lineTo(width * 0.78, height * 0.5);
+  context.lineTo(width, height * 0.35);
+  context.lineTo(width, height);
+  context.lineTo(0, height);
+  context.closePath();
+  context.fill();
+
+  drawObsidianPlatform(width * 0.22, height * 0.63, Math.min(260, width * 0.3), 62);
+  drawObsidianPlatform(width * 0.76, height * 0.7, Math.min(300, width * 0.34), 74);
+  drawObsidianPlatform(width * 0.5, height * 0.82, Math.min(460, width * 0.55), 100);
+
+  // Lava channels cutting through the quarry floor.
+  drawLavaCrack([[0, height * 0.88], [width * 0.16, height * 0.84], [width * 0.25, height * 0.9], [width * 0.42, height * 0.84]], 3);
+  drawLavaCrack([[width * 0.54, height], [width * 0.61, height * 0.89], [width * 0.73, height * 0.92], [width, height * 0.81]], 4);
+  drawLavaCrack([[width * 0.34, height * 0.65], [width * 0.39, height * 0.71], [width * 0.38, height * 0.79]], 2);
+
+  // Mineral clusters and angular loose rock.
+  drawCrystal(width * 0.13, height * 0.76, 22, "#62d7c6");
+  drawCrystal(width * 0.17, height * 0.77, 13, "#a7fff0");
+  drawCrystal(width * 0.86, height * 0.63, 27, "#6ca8ff");
+  drawCrystal(width * 0.9, height * 0.66, 16, "#a7c8ff");
+  context.fillStyle = "#35383a";
+  [[0.07, 0.81, 26], [0.31, 0.74, 19], [0.68, 0.84, 31], [0.93, 0.79, 22]].forEach(([x, y, size]) => {
     context.beginPath();
-    context.moveTo(0, y);
-    for (let x = 0; x <= width; x += 48) {
-      context.lineTo(x, y + Math.sin(x * 0.012 + layer) * 14 + random(layer * 8 + x) * 10);
-    }
-    context.lineTo(width, y + height * 0.1);
-    context.lineTo(0, y + height * 0.1);
+    context.moveTo(width * x, height * y - size);
+    context.lineTo(width * x + size, height * y + size * 0.45);
+    context.lineTo(width * x - size * 0.7, height * y + size * 0.6);
     context.closePath();
-    context.fillStyle = `rgba(${31 - layer}, ${34 - layer}, ${34 - layer}, 0.8)`;
     context.fill();
-    context.strokeStyle = "rgba(176, 165, 139, 0.08)";
-    context.stroke();
-  }
+  });
 
   // Subtle quarry grid.
   context.strokeStyle = "rgba(231, 226, 215, 0.045)";
@@ -80,6 +198,19 @@ function drawQuarry() {
     context.lineTo(width, y);
     context.stroke();
   }
+
+  // Slow ash and ember drift gives the quarry depth.
+  state.particles.forEach((particle, index) => {
+    particle.y -= particle.speed;
+    particle.x += Math.sin(state.elapsed * 0.7 + index) * particle.drift;
+    if (particle.y < 0) particle.y = 1;
+    const px = particle.x * width;
+    const py = particle.y * height;
+    context.fillStyle = index % 8 === 0 ? "rgba(255, 132, 45, 0.65)" : "rgba(206, 218, 213, 0.32)";
+    context.beginPath();
+    context.arc(px, py, particle.size, 0, Math.PI * 2);
+    context.fill();
+  });
 
   // Centrifuge arena.
   const centerX = width * 0.5;
