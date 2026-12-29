@@ -8,6 +8,7 @@ const context = canvas.getContext("2d");
 const depthReadout = document.querySelector("#depth-readout");
 const oreReadout = document.querySelector("#ore-readout");
 const interactionReadout = document.querySelector("#interaction-readout");
+const separationReadout = document.querySelector("#separation-readout");
 
 const random = (seed) => {
   const value = Math.sin(seed * 12.9898) * 43758.5453;
@@ -15,10 +16,10 @@ const random = (seed) => {
 };
 
 const ORE_TYPES = [
-  { name: "Emberglass", color: "#ff7628", highlight: "#ffd16a", density: 1.2, size: 4 },
-  { name: "Cobalt Shard", color: "#4c9dff", highlight: "#b8ddff", density: 2.4, size: 3.5 },
-  { name: "Verdigris Crystal", color: "#55d6b5", highlight: "#c1fff0", density: 0.8, size: 3 },
-  { name: "Voidstone", color: "#a37cff", highlight: "#e1d6ff", density: 3.7, size: 4.5 },
+  { name: "Emberglass", color: "#ff7628", highlight: "#ffd16a", density: 1.2, size: 4, collector: 0 },
+  { name: "Cobalt Shard", color: "#4c9dff", highlight: "#b8ddff", density: 2.4, size: 3.5, collector: 1 },
+  { name: "Verdigris Crystal", color: "#55d6b5", highlight: "#c1fff0", density: 0.8, size: 3, collector: 0 },
+  { name: "Voidstone", color: "#a37cff", highlight: "#e1d6ff", density: 3.7, size: 4.5, collector: 1 },
 ];
 
 const state = {
@@ -34,12 +35,17 @@ const state = {
   oreBonus: 0,
   drumRotation: 0,
   drumVelocity: 0,
+  separatedOre: 0,
+  separationEffects: [],
   oreParticles: Array.from({ length: 22 }, (_, index) => ({
     typeIndex: index % ORE_TYPES.length,
     side: index % 2 === 0 ? -1 : 1,
     progress: random(index + 800),
     orbitAngle: random(index + 900) * Math.PI * 2,
     lifetime: random(index + 1000) * 3,
+    separation: 0,
+    separated: false,
+    orbitRadius: 0,
     x: 0,
     y: 0,
   })),
@@ -116,6 +122,9 @@ function resetOreParticle(particle, index = 0) {
   particle.progress = 0;
   particle.orbitAngle = random(index + state.elapsed * 10) * Math.PI * 2;
   particle.lifetime = 0;
+  particle.separation = 0;
+  particle.separated = false;
+  particle.orbitRadius = 0;
 }
 
 function updateOreParticles(delta) {
@@ -134,12 +143,28 @@ function updateOreParticles(delta) {
       particle.x = centrifuge.x + particle.side * inputX * (1 - eased);
       particle.y = centrifuge.y + inputY * (1 - eased);
     } else {
-      const orbitRadius = centrifuge.radius * (0.24 + ore.density * 0.025);
+      const targetRadius = centrifuge.radius * (ore.collector === 0 ? 0.68 : 0.9);
+      const separationPower = Math.min(1, Math.abs(spin) / 3.2);
+      const wasSeparated = particle.separated;
+      particle.separation = Math.min(1, particle.separation + separationPower * delta * 0.7);
+      particle.separated = particle.separation > 0.92;
+      particle.orbitRadius += (targetRadius - particle.orbitRadius) * Math.min(1, delta * (1.5 + separationPower * 4));
       particle.orbitAngle += (0.7 + spin * 0.46) * delta;
-      particle.x = centrifuge.x + Math.cos(particle.orbitAngle) * orbitRadius;
-      particle.y = centrifuge.y + Math.sin(particle.orbitAngle) * orbitRadius;
+      particle.x = centrifuge.x + Math.cos(particle.orbitAngle) * particle.orbitRadius;
+      particle.y = centrifuge.y + Math.sin(particle.orbitAngle) * particle.orbitRadius;
+      if (particle.separated && !wasSeparated) {
+        state.separationEffects.push({ x: particle.x, y: particle.y, color: ore.highlight, life: 0, maxLife: 0.55 });
+      }
     }
-    if (particle.lifetime > 4.6) resetOreParticle(particle, index);
+    if (particle.lifetime > 4.6) {
+      if (particle.separated) state.separatedOre += 1;
+      resetOreParticle(particle, index);
+    }
+  });
+
+  state.separationEffects = state.separationEffects.filter((effect) => {
+    effect.life += delta;
+    return effect.life < effect.maxLife;
   });
 }
 
@@ -162,6 +187,33 @@ function drawOreParticles() {
     context.beginPath();
     context.arc(particle.x - ore.size * 0.28, particle.y - ore.size * 0.28, ore.size * 0.32, 0, Math.PI * 2);
     context.fill();
+    if (particle.separated) {
+      context.strokeStyle = ore.highlight;
+      context.lineWidth = 1;
+      context.beginPath();
+      context.arc(particle.x, particle.y, ore.size + 4, 0, Math.PI * 2);
+      context.stroke();
+    }
+    context.restore();
+  });
+  state.separationEffects.forEach((effect) => {
+    const progress = effect.life / effect.maxLife;
+    context.save();
+    context.globalAlpha = 1 - progress;
+    context.strokeStyle = effect.color;
+    context.shadowColor = effect.color;
+    context.shadowBlur = 14;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(effect.x, effect.y, 5 + progress * 24, 0, Math.PI * 2);
+    context.stroke();
+    for (let ray = 0; ray < 6; ray += 1) {
+      const angle = (Math.PI * 2 * ray) / 6;
+      context.beginPath();
+      context.moveTo(effect.x + Math.cos(angle) * 6, effect.y + Math.sin(angle) * 6);
+      context.lineTo(effect.x + Math.cos(angle) * (13 + progress * 14), effect.y + Math.sin(angle) * (13 + progress * 14));
+      context.stroke();
+    }
     context.restore();
   });
   context.restore();
@@ -269,23 +321,27 @@ function drawCentrifugeAssembly(x, y, radius) {
   context.fill();
   context.stroke();
 
-  // Two outer collector rings: offset by half a turn for a balanced silhouette.
-  [0, Math.PI].forEach((phase, ringIndex) => {
+  // Two explicit collector rings: light ores settle on ring A, heavy ores on ring B.
+  [collectorRadius, outerRadius].forEach((ringRadius, ringIndex) => {
     context.save();
-    context.rotate(rotation * (ringIndex ? -0.72 : 0.72) + phase);
+    context.rotate(rotation * (ringIndex ? -0.72 : 0.72));
     context.shadowColor = ringIndex ? "rgba(94, 178, 255, 0.75)" : "rgba(255, 123, 32, 0.75)";
     context.shadowBlur = 16;
     context.strokeStyle = ringIndex ? "#5aa8d1" : "#d89037";
-    context.lineWidth = 8;
+    context.lineWidth = 6;
     context.beginPath();
-    context.arc(0, 0, outerRadius, -0.82, 0.82);
+    context.arc(0, 0, ringRadius, 0, Math.PI * 2);
     context.stroke();
     context.shadowBlur = 0;
     context.strokeStyle = "rgba(225, 235, 224, 0.34)";
     context.lineWidth = 2;
     context.beginPath();
-    context.arc(0, 0, outerRadius + 8, -0.82, 0.82);
+    context.arc(0, 0, ringRadius + 8, 0, Math.PI * 2);
     context.stroke();
+    context.fillStyle = ringIndex ? "#8bc7ff" : "#ffc66b";
+    context.font = `${Math.max(8, radius * 0.1)}px Consolas, monospace`;
+    context.textAlign = "center";
+    context.fillText(ringIndex ? "B" : "A", ringRadius, 4);
     context.restore();
   });
 
@@ -662,6 +718,11 @@ function update(delta) {
   state.drumVelocity = Math.max(-7.5, Math.min(7.5, state.drumVelocity));
   state.drumRotation += state.drumVelocity * delta;
   updateOreParticles(delta);
+  const separationActive = Math.abs(state.drumVelocity) > 1.2;
+  separationReadout.classList.toggle("is-active", separationActive);
+  separationReadout.textContent = separationActive
+    ? `SEPARATION: ACTIVE  •  ${state.separatedOre} BATCHES`
+    : `SEPARATION: IDLE  •  ${state.separatedOre} BATCHES`;
   state.ore = Math.floor(state.elapsed * 2.4) + state.oreBonus;
 
   depthReadout.textContent = `${(state.elapsed * 0.7).toFixed(1).padStart(4, "0")}m`;
