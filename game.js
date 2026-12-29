@@ -7,6 +7,7 @@ const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const depthReadout = document.querySelector("#depth-readout");
 const oreReadout = document.querySelector("#ore-readout");
+const interactionReadout = document.querySelector("#interaction-readout");
 
 const random = (seed) => {
   const value = Math.sin(seed * 12.9898) * 43758.5453;
@@ -21,6 +22,9 @@ const state = {
   lastFrame: 0,
   keys: new Set(),
   jumpQueued: false,
+  interactionPulse: 0,
+  interactionMessage: "Approach the centrifuge",
+  oreBonus: 0,
   player: {
     x: 0,
     y: 0,
@@ -69,6 +73,14 @@ function getPlatforms() {
     { x: width * 0.76 - Math.min(300, width * 0.34) / 2, y: height * 0.7 - 7, width: Math.min(300, width * 0.34) },
     { x: width * 0.5 - Math.min(460, width * 0.55) / 2, y: height * 0.82 - 7, width: Math.min(460, width * 0.55) },
   ];
+}
+
+function getCentrifuge() {
+  return {
+    x: state.width * 0.5,
+    y: state.height * 0.53,
+    radius: Math.min(state.width, state.height) * 0.18,
+  };
 }
 
 function drawMountainRange(baseY, height, color, offset) {
@@ -187,6 +199,32 @@ function drawQuarry() {
   drawObsidianPlatform(width * 0.22, height * 0.63, Math.min(260, width * 0.3), 62);
   drawObsidianPlatform(width * 0.76, height * 0.7, Math.min(300, width * 0.34), 74);
   drawObsidianPlatform(width * 0.5, height * 0.82, Math.min(460, width * 0.55), 100);
+
+  const centrifuge = getCentrifuge();
+  const pulse = 1 + Math.sin(state.elapsed * 3.5) * 0.06;
+  context.save();
+  context.translate(centrifuge.x, centrifuge.y);
+  context.scale(pulse, pulse);
+  context.shadowColor = "rgba(255, 116, 26, 0.8)";
+  context.shadowBlur = 26;
+  context.fillStyle = "#12181b";
+  context.strokeStyle = "#e5a740";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(0, 0, 34, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+  context.strokeStyle = "#ff7a20";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.arc(0, 0, 22, state.elapsed, state.elapsed + Math.PI * 1.5);
+  context.stroke();
+  context.fillStyle = "#ffd36a";
+  context.beginPath();
+  context.arc(0, 0, 6, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 
   // Lava channels cutting through the quarry floor.
   drawLavaCrack([[0, height * 0.88], [width * 0.16, height * 0.84], [width * 0.25, height * 0.9], [width * 0.42, height * 0.84]], 3);
@@ -388,7 +426,17 @@ function update(delta) {
 
   player.animationTime += delta;
   player.motion = !player.onGround ? "jump" : Math.abs(player.vx) > 20 ? "run" : "idle";
-  state.ore = Math.floor(state.elapsed * 2.4);
+  const centrifuge = getCentrifuge();
+  const playerCenterX = player.x + player.width / 2;
+  const playerCenterY = player.y + player.height / 2;
+  const distance = Math.hypot(playerCenterX - centrifuge.x, playerCenterY - centrifuge.y);
+  const isNearCentrifuge = distance < centrifuge.radius + 46;
+  interactionReadout.classList.toggle("is-ready", isNearCentrifuge);
+  interactionReadout.textContent = isNearCentrifuge
+    ? "[E] interact  •  [CLICK] engage centrifuge"
+    : state.interactionMessage;
+  state.interactionPulse = Math.max(0, state.interactionPulse - delta);
+  state.ore = Math.floor(state.elapsed * 2.4) + state.oreBonus;
 
   depthReadout.textContent = `${(state.elapsed * 0.7).toFixed(1).padStart(4, "0")}m`;
   oreReadout.textContent = String(state.ore).padStart(3, "0");
@@ -410,10 +458,34 @@ window.addEventListener("keydown", (event) => {
   if ((key === " " || key === "ArrowUp" || key === "w") && !event.repeat) {
     state.jumpQueued = true;
   }
+  if (key === "e" && !event.repeat) interactWithCentrifuge();
   state.keys.add(key);
 });
 window.addEventListener("keyup", (event) => {
   state.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+});
+
+function interactWithCentrifuge() {
+  const centrifuge = getCentrifuge();
+  const player = state.player;
+  const distance = Math.hypot(player.x + player.width / 2 - centrifuge.x, player.y + player.height / 2 - centrifuge.y);
+  if (distance < centrifuge.radius + 46) {
+    state.oreBonus += 12;
+    state.interactionMessage = "Centrifuge engaged  •  ore yield increased";
+    state.interactionPulse = 0.35;
+  } else {
+    state.interactionMessage = "Move closer to the centrifuge to interact";
+  }
+}
+
+canvas.addEventListener("click", (event) => {
+  const bounds = canvas.getBoundingClientRect();
+  const clickX = event.clientX - bounds.left;
+  const clickY = event.clientY - bounds.top;
+  const centrifuge = getCentrifuge();
+  if (Math.hypot(clickX - centrifuge.x, clickY - centrifuge.y) < centrifuge.radius) {
+    interactWithCentrifuge();
+  }
 });
 
 resizeCanvas();

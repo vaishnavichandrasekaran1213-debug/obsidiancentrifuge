@@ -36,8 +36,15 @@
           <span class="readout__label">ORE YIELD</span>
           <strong id="ore-readout">000</strong>
         </div>
-        <p class="control-hint">Move with <kbd>WASD</kbd> or <kbd>ARROW KEYS</kbd></p>
+        <div class="control-hint" aria-label="Controls">
+          <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> MOVE</span>
+          <span><kbd>SPACE</kbd> JUMP</span>
+          <span><kbd>E</kbd> INTERACT</span>
+          <span><kbd>CLICK</kbd> CENTRIFUGE</span>
+        </div>
       </section>
+
+      <p id="interaction-readout" class="interaction-readout" aria-live="polite">Approach the centrifuge</p>
     </main>
 
     <script type="module" src="game.js"></script>
