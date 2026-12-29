@@ -20,7 +20,23 @@ const state = {
   elapsed: 0,
   lastFrame: 0,
   keys: new Set(),
-  player: { x: 0, y: 0, radius: 18, speed: 180 },
+  jumpQueued: false,
+  player: {
+    x: 0,
+    y: 0,
+    width: 24,
+    height: 42,
+    vx: 0,
+    vy: 0,
+    acceleration: 1800,
+    maxSpeed: 270,
+    jumpForce: 610,
+    gravity: 1550,
+    onGround: false,
+    facing: 1,
+    animationTime: 0,
+    motion: "idle",
+  },
   ore: 0,
   particles: Array.from({ length: 90 }, (_, index) => ({
     x: random(index + 20),
@@ -42,8 +58,17 @@ function resizeCanvas() {
 
   if (!state.player.x) {
     state.player.x = state.width * 0.5;
-    state.player.y = state.height * 0.53;
+    state.player.y = state.height * 0.82 - 49;
   }
+}
+
+function getPlatforms() {
+  const { width, height } = state;
+  return [
+    { x: width * 0.22 - Math.min(260, width * 0.3) / 2, y: height * 0.63 - 7, width: Math.min(260, width * 0.3) },
+    { x: width * 0.76 - Math.min(300, width * 0.34) / 2, y: height * 0.7 - 7, width: Math.min(300, width * 0.34) },
+    { x: width * 0.5 - Math.min(460, width * 0.55) / 2, y: height * 0.82 - 7, width: Math.min(460, width * 0.55) },
+  ];
 }
 
 function drawMountainRange(baseY, height, color, offset) {
@@ -235,23 +260,81 @@ function drawQuarry() {
 }
 
 function drawPlayer() {
-  const { x, y, radius } = state.player;
+  const { x, y, width, height, facing, motion, animationTime } = state.player;
+  const cycle = Math.sin(animationTime * 12);
+  const bob = motion === "idle" ? Math.sin(animationTime * 3) * 1.5 : 0;
+  const legSwing = motion === "run" ? cycle * 6 : 0;
+  const armSwing = motion === "run" ? cycle * 4 : 0;
+  const jumpTilt = motion === "jump" ? state.player.vy * 0.00012 : 0;
+
   context.save();
-  context.translate(x, y);
-  context.rotate(state.elapsed * 0.8);
+  context.translate(x + width / 2, y + height);
+  context.scale(facing, 1);
+  context.rotate(jumpTilt);
+  context.translate(0, bob);
+
+  // Ground shadow keeps the character anchored during jumps.
+  context.save();
+  context.scale(1, 0.28);
+  context.fillStyle = "rgba(0, 0, 0, 0.48)";
+  context.beginPath();
+  context.ellipse(0, 5, 18, 8, 0, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  // Legs and boots.
+  context.strokeStyle = "#111518";
+  context.lineWidth = 7;
+  context.lineCap = "round";
+  context.beginPath();
+  context.moveTo(-6, -15);
+  context.lineTo(-7 + legSwing, 0);
+  context.moveTo(6, -15);
+  context.lineTo(7 - legSwing, 0);
+  context.stroke();
+  context.strokeStyle = "#d7a33d";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.moveTo(-9 + legSwing, 0);
+  context.lineTo(-2 + legSwing, 0);
+  context.moveTo(4 - legSwing, 0);
+  context.lineTo(11 - legSwing, 0);
+  context.stroke();
+
+  // Coat and arms.
+  context.fillStyle = "#263940";
+  context.strokeStyle = "#88c7c1";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.roundRect(-12, -40, 24, 27, 5);
+  context.fill();
+  context.stroke();
+  context.strokeStyle = "#263940";
+  context.lineWidth = 6;
+  context.beginPath();
+  context.moveTo(-10, -34);
+  context.lineTo(-16 - armSwing, -20);
+  context.moveTo(10, -34);
+  context.lineTo(16 + armSwing, -20);
+  context.stroke();
+
+  // Helmet/head and warm visor.
   context.shadowColor = "rgba(240, 195, 90, 0.7)";
-  context.shadowBlur = 18;
+  context.shadowBlur = 12;
   context.fillStyle = "#d7a33d";
   context.beginPath();
-  context.moveTo(0, -radius);
-  context.lineTo(radius * 0.72, 0);
-  context.lineTo(0, radius);
-  context.lineTo(-radius * 0.72, 0);
+  context.arc(0, -47, 11, Math.PI, Math.PI * 2);
+  context.lineTo(11, -40);
+  context.lineTo(-11, -40);
   context.closePath();
   context.fill();
   context.shadowBlur = 0;
-  context.strokeStyle = "#ffe2a0";
-  context.stroke();
+  context.fillStyle = "#102025";
+  context.beginPath();
+  context.roundRect(-8, -47, 16, 7, 3);
+  context.fill();
+  context.fillStyle = "#f6d477";
+  context.fillRect(2, -46, 3, 4);
   context.restore();
 }
 
@@ -262,11 +345,49 @@ function update(delta) {
   if (state.keys.has("ArrowUp") || state.keys.has("w")) direction.y -= 1;
   if (state.keys.has("ArrowDown") || state.keys.has("s")) direction.y += 1;
 
-  const length = Math.hypot(direction.x, direction.y) || 1;
-  state.player.x += (direction.x / length) * state.player.speed * delta;
-  state.player.y += (direction.y / length) * state.player.speed * delta;
-  state.player.x = Math.max(30, Math.min(state.width - 30, state.player.x));
-  state.player.y = Math.max(70, Math.min(state.height - 45, state.player.y));
+  const player = state.player;
+  const horizontalInput = direction.x;
+  if (horizontalInput) {
+    player.vx += horizontalInput * player.acceleration * delta;
+    player.facing = horizontalInput > 0 ? 1 : -1;
+  } else {
+    player.vx *= Math.pow(0.0008, delta);
+  }
+  player.vx = Math.max(-player.maxSpeed, Math.min(player.maxSpeed, player.vx));
+
+  if (state.jumpQueued && player.onGround) {
+    player.vy = -player.jumpForce;
+    player.onGround = false;
+    state.jumpQueued = false;
+  }
+
+  const previousBottom = player.y + player.height;
+  player.vy += player.gravity * delta;
+  player.x += player.vx * delta;
+  player.y += player.vy * delta;
+  player.x = Math.max(12, Math.min(state.width - player.width - 12, player.x));
+
+  player.onGround = false;
+  const platforms = getPlatforms();
+  for (const platform of platforms) {
+    const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
+    const crossesTop = previousBottom <= platform.y && player.y + player.height >= platform.y;
+    if (player.vy >= 0 && overlapsX && crossesTop) {
+      player.y = platform.y - player.height;
+      player.vy = 0;
+      player.onGround = true;
+      break;
+    }
+  }
+  const floorY = state.height - 45;
+  if (player.y + player.height >= floorY) {
+    player.y = floorY - player.height;
+    player.vy = 0;
+    player.onGround = true;
+  }
+
+  player.animationTime += delta;
+  player.motion = !player.onGround ? "jump" : Math.abs(player.vx) > 20 ? "run" : "idle";
   state.ore = Math.floor(state.elapsed * 2.4);
 
   depthReadout.textContent = `${(state.elapsed * 0.7).toFixed(1).padStart(4, "0")}m`;
@@ -285,7 +406,11 @@ function frame(timestamp) {
 
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("keydown", (event) => {
-  state.keys.add(event.key.length === 1 ? event.key.toLowerCase() : event.key);
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if ((key === " " || key === "ArrowUp" || key === "w") && !event.repeat) {
+    state.jumpQueued = true;
+  }
+  state.keys.add(key);
 });
 window.addEventListener("keyup", (event) => {
   state.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
