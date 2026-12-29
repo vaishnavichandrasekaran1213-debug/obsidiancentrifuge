@@ -7,6 +7,15 @@ const canvas = document.querySelector("#game-canvas");
 const context = canvas.getContext("2d");
 const depthReadout = document.querySelector("#depth-readout");
 const oreReadout = document.querySelector("#ore-readout");
+const collectedReadout = document.querySelector("#collected-readout");
+const healthValue = document.querySelector("#health-value");
+const healthFill = document.querySelector("#health-fill");
+const separationProgressValue = document.querySelector("#separation-progress-value");
+const separationProgressFill = document.querySelector("#separation-progress-fill");
+const rotationReadout = document.querySelector("#rotation-readout");
+const objectiveFeed = document.querySelector("#objective-feed");
+const objectiveSpin = document.querySelector("#objective-spin");
+const objectiveCollect = document.querySelector("#objective-collect");
 const interactionReadout = document.querySelector("#interaction-readout");
 const separationReadout = document.querySelector("#separation-readout");
 
@@ -33,6 +42,7 @@ const state = {
   interactionPulse: 0,
   interactionMessage: "Approach the centrifuge",
   oreBonus: 0,
+  health: 100,
   drumRotation: 0,
   drumVelocity: 0,
   separatedOre: 0,
@@ -682,6 +692,8 @@ function update(delta) {
 
   if (player.y > state.height + 120) {
     state.falls += 1;
+    state.health = Math.max(0, state.health - 15);
+    if (state.health === 0) state.health = 100;
     player.x = state.width * 0.5 - player.width / 2;
     player.y = floorY - player.height;
     player.vx = 0;
@@ -724,6 +736,27 @@ function update(delta) {
     ? `SEPARATION: ACTIVE  •  ${state.separatedOre} BATCHES`
     : `SEPARATION: IDLE  •  ${state.separatedOre} BATCHES`;
   state.ore = Math.floor(state.elapsed * 2.4) + state.oreBonus;
+  const separationProgress = Math.round(
+    (state.oreParticles.reduce((total, particle) => total + Math.min(1, particle.progress), 0) / state.oreParticles.length) * 100,
+  );
+  healthValue.textContent = `${state.health}%`;
+  healthFill.style.width = `${state.health}%`;
+  collectedReadout.textContent = String(state.separatedOre).padStart(3, "0");
+  separationProgressValue.textContent = `${String(separationProgress).padStart(2, "0")}%`;
+  separationProgressFill.style.width = `${separationProgress}%`;
+  const rotationSpeed = Math.abs(state.drumVelocity);
+  rotationReadout.textContent = rotationSpeed < 0.1
+    ? "IDLE"
+    : `${state.drumVelocity > 0 ? "CW" : "CCW"} ${rotationSpeed.toFixed(1)} r/s`;
+  const feedComplete = state.oreParticles.some((particle) => particle.progress > 0.5);
+  const spinComplete = rotationSpeed > 1.2;
+  const collectComplete = state.separatedOre >= 3;
+  objectiveFeed.classList.toggle("is-complete", feedComplete);
+  objectiveSpin.classList.toggle("is-complete", spinComplete);
+  objectiveCollect.classList.toggle("is-complete", collectComplete);
+  objectiveFeed.querySelector(".objective-icon").textContent = feedComplete ? "✓" : "○";
+  objectiveSpin.querySelector(".objective-icon").textContent = spinComplete ? "✓" : "○";
+  objectiveCollect.querySelector(".objective-icon").textContent = collectComplete ? "✓" : "○";
 
   depthReadout.textContent = `${(state.elapsed * 0.7).toFixed(1).padStart(4, "0")}m`;
   oreReadout.textContent = String(state.ore).padStart(3, "0");

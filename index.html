@@ -25,6 +25,10 @@
           <span class="status-dot" aria-hidden="true"></span>
           <span>CORE ONLINE</span>
         </div>
+        <div class="health-widget" aria-label="Player health">
+          <div class="health-widget__label"><span>SUIT INTEGRITY</span><strong id="health-value">100%</strong></div>
+          <div class="health-bar"><span id="health-fill"></span></div>
+        </div>
       </header>
 
       <section class="hud hud--bottom" aria-label="Game telemetry">
@@ -35,6 +39,18 @@
         <div class="readout">
           <span class="readout__label">ORE YIELD</span>
           <strong id="ore-readout">000</strong>
+        </div>
+        <div class="readout">
+          <span class="readout__label">COLLECTED</span>
+          <strong id="collected-readout">000</strong>
+        </div>
+        <div class="readout rotation-readout">
+          <span class="readout__label">DRUM ROTATION</span>
+          <strong id="rotation-readout">IDLE</strong>
+        </div>
+        <div class="separation-meter" aria-label="Separation progress">
+          <div class="separation-meter__label"><span>SEPARATION PROGRAM</span><strong id="separation-progress-value">00%</strong></div>
+          <div class="separation-meter__track"><span id="separation-progress-fill"></span></div>
         </div>
         <div class="control-hint" aria-label="Controls">
           <span><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> MOVE</span>
@@ -47,6 +63,16 @@
 
       <p id="interaction-readout" class="interaction-readout" aria-live="polite">Approach the centrifuge</p>
       <p id="separation-readout" class="separation-readout">SEPARATION: IDLE</p>
+      <section class="objectives-panel" aria-label="Level objectives">
+        <p class="objectives-panel__eyebrow">LEVEL 01 / QUARRY INITIATION</p>
+        <h2>Machine calibration</h2>
+        <ul>
+          <li id="objective-feed"><span class="objective-icon">○</span>Feed mixed ore into the drum</li>
+          <li id="objective-spin"><span class="objective-icon">○</span>Spin the drum above 1.2 rad/s</li>
+          <li id="objective-collect"><span class="objective-icon">○</span>Collect 3 separated batches</li>
+        </ul>
+      </section>
+      <p class="tutorial-strip"><strong>HOW TO PLAY</strong> Move with <kbd>A</kbd><kbd>D</kbd> · Jump with <kbd>SPACE</kbd> · Approach the machine · Hold <kbd>Q</kbd>/<kbd>R</kbd> to spin · Keep the drum moving until ores lock into rings</p>
       <aside class="ore-legend" aria-label="Mixed ore densities">
         <p class="ore-legend__title">ORE MIX / DENSITY</p>
         <span><i class="ore-swatch ore-swatch--ember"></i>EMBERGLASS 1.2</span>
