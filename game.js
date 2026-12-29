@@ -58,6 +58,11 @@ const state = {
   drumVelocity: 0,
   separatedOre: 0,
   separationEffects: [],
+  fragilePlatforms: {
+    left: { cracking: false, broken: false, timer: 0 },
+    right: { cracking: false, broken: false, timer: 0 },
+  },
+  debris: [],
   oreParticles: Array.from({ length: 22 }, (_, index) => ({
     typeIndex: index % ORE_TYPES.length,
     side: index % 2 === 0 ? -1 : 1,
@@ -123,9 +128,9 @@ function resizeCanvas() {
 function getPlatforms() {
   const { width, height } = state;
   return [
-    { x: width * 0.22 - Math.min(260, width * 0.3) / 2, y: height * 0.63 - 7, width: Math.min(260, width * 0.3) },
-    { x: width * 0.76 - Math.min(300, width * 0.34) / 2, y: height * 0.7 - 7, width: Math.min(300, width * 0.34) },
-    { x: width * 0.5 - Math.min(460, width * 0.55) / 2, y: height * 0.82 - 7, width: Math.min(460, width * 0.55) },
+    { id: "left", x: width * 0.22 - Math.min(260, width * 0.3) / 2, y: height * 0.63 - 7, width: Math.min(260, width * 0.3), fragile: true },
+    { id: "right", x: width * 0.76 - Math.min(300, width * 0.34) / 2, y: height * 0.7 - 7, width: Math.min(300, width * 0.34), fragile: true },
+    { id: "main", x: width * 0.5 - Math.min(460, width * 0.55) / 2, y: height * 0.82 - 7, width: Math.min(460, width * 0.55), fragile: false },
   ];
 }
 
@@ -187,6 +192,68 @@ function updateOreParticles(delta) {
     effect.life += delta;
     return effect.life < effect.maxLife;
   });
+}
+
+function shatterPlatform(platform) {
+  if (!platform.fragile) return;
+  const platformState = state.fragilePlatforms[platform.id];
+  if (!platformState || platformState.cracking || platformState.broken) return;
+  platformState.cracking = true;
+  platformState.timer = 0.75;
+  for (let index = 0; index < 14; index += 1) {
+    state.debris.push({
+      x: platform.x + (index / 13) * platform.width,
+      y: platform.y + 4,
+      vx: (random(index + state.elapsed * 3) - 0.5) * 180,
+      vy: -40 - random(index + 40) * 190,
+      rotation: random(index + 60) * Math.PI,
+      spin: (random(index + 80) - 0.5) * 8,
+      size: 5 + random(index + 100) * 12,
+      life: 1.8 + random(index + 120) * 0.8,
+    });
+  }
+}
+
+function updateShatteringPlatforms(delta) {
+  Object.values(state.fragilePlatforms).forEach((platform) => {
+    if (!platform.cracking || platform.broken) return;
+    platform.timer -= delta;
+    if (platform.timer <= 0) platform.broken = true;
+  });
+  state.debris = state.debris.filter((piece) => {
+    piece.life -= delta;
+    piece.vy += 720 * delta;
+    piece.x += piece.vx * delta;
+    piece.y += piece.vy * delta;
+    piece.rotation += piece.spin * delta;
+    return piece.life > 0 && piece.y < state.height + 100;
+  });
+}
+
+function drawShatteringDebris() {
+  if (!state.debris.length) return;
+  context.save();
+  context.translate(-state.camera.x, -state.camera.y);
+  state.debris.forEach((piece) => {
+    context.save();
+    context.translate(piece.x, piece.y);
+    context.rotate(piece.rotation);
+    context.globalAlpha = Math.min(1, piece.life);
+    context.shadowColor = "#8de6df";
+    context.shadowBlur = 8;
+    context.fillStyle = "#334b52";
+    context.strokeStyle = "#a8ebe0";
+    context.beginPath();
+    context.moveTo(-piece.size, 0);
+    context.lineTo(piece.size * 0.25, -piece.size * 0.65);
+    context.lineTo(piece.size, piece.size * 0.35);
+    context.lineTo(-piece.size * 0.3, piece.size * 0.8);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.restore();
+  });
+  context.restore();
 }
 
 function drawOreParticles() {
@@ -306,6 +373,12 @@ function restartRun() {
   state.elapsed = 0;
   state.pathHistory.length = 0;
   state.shadow.visible = false;
+  state.debris.length = 0;
+  Object.values(state.fragilePlatforms).forEach((platform) => {
+    platform.cracking = false;
+    platform.broken = false;
+    platform.timer = 0;
+  });
   state.player.x = state.width * 0.5 - state.player.width / 2;
   state.player.y = state.height * 0.82 - 7 - state.player.height;
   state.player.vx = 0;
@@ -347,7 +420,9 @@ function drawLavaCrack(points, width = 2) {
   context.restore();
 }
 
-function drawObsidianPlatform(x, y, platformWidth, platformHeight) {
+function drawObsidianPlatform(x, y, platformWidth, platformHeight, platformId = "main") {
+  const platformState = state.fragilePlatforms[platformId];
+  if (platformState?.broken) return;
   const gradient = context.createLinearGradient(x, y, x, y + platformHeight);
   gradient.addColorStop(0, "#394044");
   gradient.addColorStop(0.32, "#151a1d");
@@ -369,6 +444,19 @@ function drawObsidianPlatform(x, y, platformWidth, platformHeight) {
   context.strokeStyle = "rgba(151, 174, 178, 0.38)";
   context.stroke();
   drawLavaCrack([[x - platformWidth * 0.18, y], [x - platformWidth * 0.11, y + 17], [x - platformWidth * 0.02, y + 27]], 1.5);
+  if (platformState?.cracking) {
+    const intensity = Math.min(1, 1 - platformState.timer / 0.75);
+    context.strokeStyle = `rgba(255, 211, 106, ${0.5 + intensity * 0.5})`;
+    context.lineWidth = 1.5 + intensity;
+    for (let crack = 0; crack < 4; crack += 1) {
+      const startX = x - platformWidth * 0.35 + crack * platformWidth * 0.22;
+      context.beginPath();
+      context.moveTo(startX, y);
+      context.lineTo(startX + Math.sin(crack * 4) * 10, y + platformHeight * 0.42);
+      context.lineTo(startX - 8, y + platformHeight);
+      context.stroke();
+    }
+  }
   context.restore();
 }
 
@@ -568,9 +656,9 @@ function drawQuarry() {
   context.closePath();
   context.fill();
 
-  drawObsidianPlatform(width * 0.22, height * 0.63, Math.min(260, width * 0.3), 62);
-  drawObsidianPlatform(width * 0.76, height * 0.7, Math.min(300, width * 0.34), 74);
-  drawObsidianPlatform(width * 0.5, height * 0.82, Math.min(460, width * 0.55), 100);
+  drawObsidianPlatform(width * 0.22, height * 0.63, Math.min(260, width * 0.3), 62, "left");
+  drawObsidianPlatform(width * 0.76, height * 0.7, Math.min(300, width * 0.34), 74, "right");
+  drawObsidianPlatform(width * 0.5, height * 0.82, Math.min(460, width * 0.55), 100, "main");
 
   const centrifuge = getCentrifuge();
   drawCentrifugeAssembly(centrifuge.x, centrifuge.y, centrifuge.radius);
@@ -739,6 +827,7 @@ function update(delta) {
   state.pathHistory.push({ time: state.elapsed, x: player.x + player.width / 2, y: player.y + player.height / 2 });
   while (state.pathHistory.length > 420) state.pathHistory.shift();
   updateShadowHazard();
+  updateShatteringPlatforms(delta);
   const horizontalInput = direction.x;
   if (horizontalInput) {
     player.vx += horizontalInput * player.acceleration * delta;
@@ -763,12 +852,14 @@ function update(delta) {
   player.onGround = false;
   const platforms = getPlatforms();
   for (const platform of platforms) {
+    if (platform.fragile && state.fragilePlatforms[platform.id]?.broken) continue;
     const overlapsX = player.x + player.width > platform.x && player.x < platform.x + platform.width;
     const crossesTop = previousBottom <= platform.y && player.y + player.height >= platform.y;
     if (player.vy >= 0 && overlapsX && crossesTop) {
       player.y = platform.y - player.height;
       player.vy = 0;
       player.onGround = true;
+      shatterPlatform(platform);
       break;
     }
   }
@@ -857,6 +948,7 @@ function frame(timestamp) {
   state.elapsed += delta;
   update(delta);
   drawQuarry();
+  drawShatteringDebris();
   drawShadowHazard();
   drawOreParticles();
   drawPlayer();
