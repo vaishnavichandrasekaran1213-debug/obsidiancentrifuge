@@ -319,6 +319,10 @@ h1 {
   text-transform: uppercase;
 }
 
+.tutorial-action[hidden] {
+  display: none;
+}
+
 .tutorial-action:hover {
   background: rgba(215, 163, 61, 0.24);
 }

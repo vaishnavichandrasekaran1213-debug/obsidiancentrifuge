@@ -198,7 +198,6 @@ function updateOreParticles(delta) {
       const feedMultiplier = state.level === 2 ? 1.8 : 1;
       particle.progress += delta * feedMultiplier * (0.3 + 0.22 / ore.density);
       const eased = particle.progress * particle.progress * (3 - 2 * particle.progress);
-      const sourceX = target.x + particle.side * target.radius * 0.82;
       const sourceY = target.y - target.radius * 0.05;
       particle.x = target.x + particle.side * target.radius * 0.82 * (1 - eased);
       particle.y = target.y + (sourceY - target.y) * (1 - eased);
@@ -423,6 +422,31 @@ function restartRun() {
   state.player.vy = 0;
   state.player.onGround = true;
   gameOverPanel.hidden = true;
+}
+
+function startLevelTwo() {
+  state.level = 2;
+  state.tutorialStep = 0;
+  state.jumped = false;
+  state.health = 100;
+  state.separatedOre = 0;
+  state.elapsed = 0;
+  state.pathHistory.length = 0;
+  state.shadow.visible = false;
+  state.debris.length = 0;
+  state.player.x = state.width * 0.5 - state.player.width / 2;
+  state.player.y = state.height * 0.82 - 7 - state.player.height;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.player.onGround = true;
+  state.oreParticles.forEach((particle, index) => {
+    particle.targetIndex = index % 2;
+    particle.progress = 0;
+    particle.lifetime = 0;
+    particle.separation = 0;
+    particle.separated = false;
+  });
+  level2Button.hidden = true;
 }
 
 function drawMountainRange(baseY, height, color, offset) {
@@ -952,24 +976,28 @@ function update(delta) {
 
   player.animationTime += delta;
   player.motion = !player.onGround ? "jump" : Math.abs(player.vx) > 20 ? "run" : "idle";
-  const centrifuge = getCentrifuge();
+  const centrifuge = getNearestCentrifuge(playerCenterX, playerCenterY);
   const distance = Math.hypot(playerCenterX - centrifuge.x, playerCenterY - centrifuge.y);
   const isNearCentrifuge = distance < centrifuge.radius + 46;
-  if (state.tutorialStep === 0 && Math.abs(player.x + player.width / 2 - state.width * 0.5) > 70) state.tutorialStep = 1;
-  if (state.tutorialStep === 1 && state.jumped) state.tutorialStep = 2;
-  if (state.tutorialStep === 2 && isNearCentrifuge) state.tutorialStep = 3;
-  if (state.tutorialStep === 3 && Math.abs(state.drumVelocity) > 1.2) state.tutorialStep = 4;
-  if (state.tutorialStep === 4 && state.separatedOre > 0) state.tutorialStep = 5;
-  const tutorialSteps = [
-    "Move around the quarry with A/D or the arrow keys.",
-    "Press SPACE to jump onto the safe obsidian platform.",
-    "Walk toward the glowing Vitric-Edge centrifuge.",
-    "Hold Q or R to rotate the density drum.",
-    "Keep spinning until one ore batch locks into a collector ring.",
-    "Level 1 complete. You are ready for deeper quarry sectors.",
-  ];
-  tutorialStepLabel.textContent = state.tutorialStep < 5 ? `TUTORIAL / STEP ${state.tutorialStep + 1}` : "LEVEL 1 COMPLETE";
+  if (state.level === 1) {
+    if (state.tutorialStep === 0 && Math.abs(player.x + player.width / 2 - state.width * 0.5) > 70) state.tutorialStep = 1;
+    if (state.tutorialStep === 1 && state.jumped) state.tutorialStep = 2;
+    if (state.tutorialStep === 2 && isNearCentrifuge) state.tutorialStep = 3;
+    if (state.tutorialStep === 3 && Math.abs(state.drumVelocity) > 1.2) state.tutorialStep = 4;
+    if (state.tutorialStep === 4 && state.separatedOre > 0) state.tutorialStep = 5;
+  } else {
+    if (state.tutorialStep === 0 && isNearCentrifuge) state.tutorialStep = 1;
+    if (state.tutorialStep === 1 && Math.abs(state.drumVelocity) > 1.2) state.tutorialStep = 2;
+    if (state.tutorialStep === 2 && state.separatedOre >= 3) state.tutorialStep = 3;
+  }
+  const tutorialSteps = state.level === 1
+    ? ["Move around the quarry with A/D or the arrow keys.", "Press SPACE to jump onto the safe obsidian platform.", "Walk toward the glowing Vitric-Edge centrifuge.", "Hold Q or R to rotate the density drum.", "Keep spinning until one ore batch locks into a collector ring.", "Level 1 complete. You are ready for deeper quarry sectors."]
+    : ["Level 2 splits the feed across two centrifuges. Reach either target.", "The shadow is active now. Hold Q or R and keep moving.", "Separate 3 batches before the three-second replay catches you.", "Level 2 complete. Both lanes are calibrated."];
+  tutorialStepLabel.textContent = state.level === 1 && state.tutorialStep >= 5 ? "LEVEL 1 COMPLETE" : `LEVEL ${state.level} / STEP ${state.tutorialStep + 1}`;
   tutorialStepText.textContent = tutorialSteps[state.tutorialStep];
+  level2Button.hidden = !(state.level === 1 && state.tutorialStep >= 5);
+  objectiveKicker.textContent = state.level === 1 ? "LEVEL 01 / QUARRY INITIATION" : "LEVEL 02 / SPLIT-FEED TRIAL";
+  objectiveTitle.textContent = state.level === 1 ? "Machine calibration" : "Twin-lane calibration";
   interactionReadout.classList.toggle("is-ready", isNearCentrifuge);
   interactionReadout.textContent = isNearCentrifuge
     ? "[E] interact  •  [Q/R] rotate drum  •  [CLICK] control"
@@ -1044,12 +1072,14 @@ window.addEventListener("keyup", (event) => {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && state.gameOver) restartRun();
+  if (event.key === "2" && state.level === 1) startLevelTwo();
 });
 restartButton.addEventListener("click", restartRun);
+level2Button.addEventListener("click", startLevelTwo);
 
 function interactWithCentrifuge() {
-  const centrifuge = getCentrifuge();
   const player = state.player;
+  const centrifuge = getNearestCentrifuge(player.x + player.width / 2, player.y + player.height / 2);
   const distance = Math.hypot(player.x + player.width / 2 - centrifuge.x, player.y + player.height / 2 - centrifuge.y);
   if (distance < centrifuge.radius + 46) {
     state.oreBonus += 12;
@@ -1073,7 +1103,7 @@ canvas.addEventListener("click", (event) => {
   const bounds = canvas.getBoundingClientRect();
   const clickX = event.clientX - bounds.left + state.camera.x;
   const clickY = event.clientY - bounds.top + state.camera.y;
-  const centrifuge = getCentrifuge();
+  const centrifuge = getNearestCentrifuge(clickX, clickY);
   const localX = clickX - centrifuge.x;
   const localY = clickY - centrifuge.y;
   const drumRadius = centrifuge.radius * 0.28;
