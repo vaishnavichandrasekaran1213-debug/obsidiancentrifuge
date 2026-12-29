@@ -25,6 +25,8 @@ const state = {
   interactionPulse: 0,
   interactionMessage: "Approach the centrifuge",
   oreBonus: 0,
+  drumRotation: 0,
+  drumVelocity: 0,
   falls: 0,
   camera: {
     x: 0,
@@ -279,7 +281,7 @@ function drawCentrifugeAssembly(x, y, radius) {
   context.stroke();
   context.shadowBlur = 0;
   context.save();
-  context.rotate(rotation * 1.7);
+  context.rotate(state.drumRotation);
   context.strokeStyle = "rgba(255, 231, 159, 0.8)";
   context.lineWidth = 3;
   context.beginPath();
@@ -575,9 +577,17 @@ function update(delta) {
   const isNearCentrifuge = distance < centrifuge.radius + 46;
   interactionReadout.classList.toggle("is-ready", isNearCentrifuge);
   interactionReadout.textContent = isNearCentrifuge
-    ? "[E] interact  •  [CLICK] engage centrifuge"
+    ? "[E] interact  •  [Q/R] rotate drum  •  [CLICK] control"
     : state.interactionMessage;
   state.interactionPulse = Math.max(0, state.interactionPulse - delta);
+  const drumDirection = (state.keys.has("q") ? -1 : 0) + (state.keys.has("r") ? 1 : 0);
+  if (drumDirection) {
+    state.drumVelocity += drumDirection * 9 * delta;
+  } else {
+    state.drumVelocity *= Math.pow(0.018, delta);
+  }
+  state.drumVelocity = Math.max(-7.5, Math.min(7.5, state.drumVelocity));
+  state.drumRotation += state.drumVelocity * delta;
   state.ore = Math.floor(state.elapsed * 2.4) + state.oreBonus;
 
   depthReadout.textContent = `${(state.elapsed * 0.7).toFixed(1).padStart(4, "0")}m`;
@@ -620,12 +630,26 @@ function interactWithCentrifuge() {
   }
 }
 
+function rotateDensityDrum(direction) {
+  state.drumVelocity += direction * 2.4;
+  state.drumVelocity = Math.max(-7.5, Math.min(7.5, state.drumVelocity));
+  state.interactionMessage = direction > 0
+    ? "Density drum rotating clockwise"
+    : "Density drum rotating counter-clockwise";
+  state.interactionPulse = 0.35;
+}
+
 canvas.addEventListener("click", (event) => {
   const bounds = canvas.getBoundingClientRect();
   const clickX = event.clientX - bounds.left + state.camera.x;
   const clickY = event.clientY - bounds.top + state.camera.y;
   const centrifuge = getCentrifuge();
-  if (Math.hypot(clickX - centrifuge.x, clickY - centrifuge.y) < centrifuge.radius) {
+  const localX = clickX - centrifuge.x;
+  const localY = clickY - centrifuge.y;
+  const drumRadius = centrifuge.radius * 0.28;
+  if (Math.hypot(localX, localY) < drumRadius) {
+    rotateDensityDrum(localX >= 0 ? 1 : -1);
+  } else if (Math.hypot(localX, localY) < centrifuge.radius) {
     interactWithCentrifuge();
   }
 });
