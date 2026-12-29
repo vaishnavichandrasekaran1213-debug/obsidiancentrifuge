@@ -276,6 +276,60 @@ h1 {
   letter-spacing: 0.12em;
 }
 
+.game-over {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  width: min(25rem, 80vw);
+  transform: translate(-50%, -50%);
+  padding: 2rem;
+  border: 1px solid rgba(255, 118, 40, 0.65);
+  background: rgba(8, 7, 10, 0.93);
+  box-shadow: 0 0 42px rgba(0, 0, 0, 0.8), inset 0 0 30px rgba(108, 35, 75, 0.18);
+  text-align: center;
+}
+
+.game-over[hidden] {
+  display: none;
+}
+
+.game-over__eyebrow {
+  margin: 0;
+  color: #ff7628;
+  font-family: Consolas, monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.18em;
+}
+
+.game-over h2 {
+  margin: 0.45rem 0;
+  color: var(--ink);
+  font-family: Georgia, serif;
+  font-size: clamp(1.8rem, 5vw, 2.8rem);
+  font-weight: 400;
+}
+
+.game-over p:not(.game-over__eyebrow) {
+  margin: 0 0 1.2rem;
+  color: var(--muted);
+}
+
+.game-over button {
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--accent-bright);
+  color: var(--accent-bright);
+  background: rgba(215, 163, 61, 0.1);
+  cursor: pointer;
+  font: 700 0.68rem Consolas, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.game-over button:hover {
+  background: rgba(215, 163, 61, 0.22);
+}
+
 .separation-meter__track span {
   width: 0%;
   background: linear-gradient(90deg, #ff7628, #ffd16a, #5aa8d1);

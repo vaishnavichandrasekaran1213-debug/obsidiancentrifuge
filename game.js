@@ -16,6 +16,8 @@ const rotationReadout = document.querySelector("#rotation-readout");
 const objectiveFeed = document.querySelector("#objective-feed");
 const objectiveSpin = document.querySelector("#objective-spin");
 const objectiveCollect = document.querySelector("#objective-collect");
+const gameOverPanel = document.querySelector("#game-over");
+const restartButton = document.querySelector("#restart-button");
 const interactionReadout = document.querySelector("#interaction-readout");
 const separationReadout = document.querySelector("#separation-readout");
 
@@ -43,6 +45,15 @@ const state = {
   interactionMessage: "Approach the centrifuge",
   oreBonus: 0,
   health: 100,
+  gameOver: false,
+  pathHistory: [],
+  shadow: { x: 0, y: 0, visible: false },
+  shadowParticles: Array.from({ length: 24 }, (_, index) => ({
+    angle: random(index + 1200) * Math.PI * 2,
+    radius: 12 + random(index + 1300) * 24,
+    speed: 0.7 + random(index + 1400) * 1.2,
+    size: 1 + random(index + 1500) * 3,
+  })),
   drumRotation: 0,
   drumVelocity: 0,
   separatedOre: 0,
@@ -227,6 +238,80 @@ function drawOreParticles() {
     context.restore();
   });
   context.restore();
+}
+
+function drawShadowHazard() {
+  if (!state.shadow.visible) return;
+  context.save();
+  context.translate(-state.camera.x, -state.camera.y);
+  const pulse = 1 + Math.sin(state.elapsed * 5) * 0.08;
+  context.translate(state.shadow.x, state.shadow.y);
+  context.scale(pulse, pulse);
+  context.shadowColor = "rgba(112, 34, 104, 0.9)";
+  context.shadowBlur = 22;
+  context.fillStyle = "#100b18";
+  context.strokeStyle = "#6b2f70";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, -25);
+  context.lineTo(15, -5);
+  context.lineTo(11, 21);
+  context.lineTo(0, 28);
+  context.lineTo(-11, 21);
+  context.lineTo(-15, -5);
+  context.closePath();
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+  context.fillStyle = "#d35ac5";
+  context.fillRect(-8, -9, 5, 3);
+  context.fillRect(3, -9, 5, 3);
+  state.shadowParticles.forEach((particle, index) => {
+    const angle = particle.angle + state.elapsed * particle.speed * (index % 2 ? -1 : 1);
+    const radius = particle.radius + Math.sin(state.elapsed * 3 + index) * 4;
+    context.globalAlpha = 0.2 + (index % 4) * 0.12;
+    context.fillStyle = index % 3 === 0 ? "#a2469a" : "#24152c";
+    context.beginPath();
+    context.arc(Math.cos(angle) * radius, Math.sin(angle) * radius, particle.size, 0, Math.PI * 2);
+    context.fill();
+  });
+  context.restore();
+}
+
+function updateShadowHazard() {
+  const targetTime = state.elapsed - 3;
+  if (state.pathHistory.length < 2 || targetTime < state.pathHistory[0].time) return;
+  while (state.pathHistory.length > 2 && state.pathHistory[1].time <= targetTime) state.pathHistory.shift();
+  const first = state.pathHistory[0];
+  const second = state.pathHistory[1];
+  const amount = Math.max(0, Math.min(1, (targetTime - first.time) / Math.max(0.001, second.time - first.time)));
+  state.shadow.x = first.x + (second.x - first.x) * amount;
+  state.shadow.y = first.y + (second.y - first.y) * amount;
+  state.shadow.visible = true;
+  const player = state.player;
+  const distance = Math.hypot(state.shadow.x - (player.x + player.width / 2), state.shadow.y - (player.y + player.height / 2));
+  if (distance < 30) triggerLoseCondition();
+}
+
+function triggerLoseCondition() {
+  if (state.gameOver) return;
+  state.gameOver = true;
+  state.health = 0;
+  gameOverPanel.hidden = false;
+}
+
+function restartRun() {
+  state.gameOver = false;
+  state.health = 100;
+  state.elapsed = 0;
+  state.pathHistory.length = 0;
+  state.shadow.visible = false;
+  state.player.x = state.width * 0.5 - state.player.width / 2;
+  state.player.y = state.height * 0.82 - 7 - state.player.height;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  state.player.onGround = true;
+  gameOverPanel.hidden = true;
 }
 
 function drawMountainRange(baseY, height, color, offset) {
@@ -643,6 +728,7 @@ function drawPlayer() {
 }
 
 function update(delta) {
+  if (state.gameOver) return;
   const direction = { x: 0, y: 0 };
   if (state.keys.has("ArrowLeft") || state.keys.has("a")) direction.x -= 1;
   if (state.keys.has("ArrowRight") || state.keys.has("d")) direction.x += 1;
@@ -650,6 +736,9 @@ function update(delta) {
   if (state.keys.has("ArrowDown") || state.keys.has("s")) direction.y += 1;
 
   const player = state.player;
+  state.pathHistory.push({ time: state.elapsed, x: player.x + player.width / 2, y: player.y + player.height / 2 });
+  while (state.pathHistory.length > 420) state.pathHistory.shift();
+  updateShadowHazard();
   const horizontalInput = direction.x;
   if (horizontalInput) {
     player.vx += horizontalInput * player.acceleration * delta;
@@ -768,6 +857,7 @@ function frame(timestamp) {
   state.elapsed += delta;
   update(delta);
   drawQuarry();
+  drawShadowHazard();
   drawOreParticles();
   drawPlayer();
   window.requestAnimationFrame(frame);
@@ -785,6 +875,11 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("keyup", (event) => {
   state.keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
 });
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && state.gameOver) restartRun();
+});
+restartButton.addEventListener("click", restartRun);
 
 function interactWithCentrifuge() {
   const centrifuge = getCentrifuge();
