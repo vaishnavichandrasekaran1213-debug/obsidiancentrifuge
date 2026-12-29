@@ -14,6 +14,13 @@ const random = (seed) => {
   return value - Math.floor(value);
 };
 
+const ORE_TYPES = [
+  { name: "Emberglass", color: "#ff7628", highlight: "#ffd16a", density: 1.2, size: 4 },
+  { name: "Cobalt Shard", color: "#4c9dff", highlight: "#b8ddff", density: 2.4, size: 3.5 },
+  { name: "Verdigris Crystal", color: "#55d6b5", highlight: "#c1fff0", density: 0.8, size: 3 },
+  { name: "Voidstone", color: "#a37cff", highlight: "#e1d6ff", density: 3.7, size: 4.5 },
+];
+
 const state = {
   width: 0,
   height: 0,
@@ -27,6 +34,15 @@ const state = {
   oreBonus: 0,
   drumRotation: 0,
   drumVelocity: 0,
+  oreParticles: Array.from({ length: 22 }, (_, index) => ({
+    typeIndex: index % ORE_TYPES.length,
+    side: index % 2 === 0 ? -1 : 1,
+    progress: random(index + 800),
+    orbitAngle: random(index + 900) * Math.PI * 2,
+    lifetime: random(index + 1000) * 3,
+    x: 0,
+    y: 0,
+  })),
   falls: 0,
   camera: {
     x: 0,
@@ -92,6 +108,63 @@ function getCentrifuge() {
     y: state.height * 0.53,
     radius: Math.min(state.width, state.height) * 0.18,
   };
+}
+
+function resetOreParticle(particle, index = 0) {
+  particle.typeIndex = (particle.typeIndex + 1 + index) % ORE_TYPES.length;
+  particle.side = index % 2 === 0 ? -1 : 1;
+  particle.progress = 0;
+  particle.orbitAngle = random(index + state.elapsed * 10) * Math.PI * 2;
+  particle.lifetime = 0;
+}
+
+function updateOreParticles(delta) {
+  const centrifuge = getCentrifuge();
+  const inputX = centrifuge.radius * 0.82;
+  const inputY = -centrifuge.radius * 0.05;
+  const spin = state.drumVelocity || Math.sin(state.elapsed * 0.45) * 0.8;
+
+  state.oreParticles.forEach((particle, index) => {
+    const ore = ORE_TYPES[particle.typeIndex];
+    particle.lifetime += delta;
+    if (particle.progress < 1) {
+      // Dense ore feeds more slowly into the drum; light ore enters quickly.
+      particle.progress += delta * (0.3 + 0.22 / ore.density);
+      const eased = particle.progress * particle.progress * (3 - 2 * particle.progress);
+      particle.x = centrifuge.x + particle.side * inputX * (1 - eased);
+      particle.y = centrifuge.y + inputY * (1 - eased);
+    } else {
+      const orbitRadius = centrifuge.radius * (0.24 + ore.density * 0.025);
+      particle.orbitAngle += (0.7 + spin * 0.46) * delta;
+      particle.x = centrifuge.x + Math.cos(particle.orbitAngle) * orbitRadius;
+      particle.y = centrifuge.y + Math.sin(particle.orbitAngle) * orbitRadius;
+    }
+    if (particle.lifetime > 4.6) resetOreParticle(particle, index);
+  });
+}
+
+function drawOreParticles() {
+  context.save();
+  context.translate(-state.camera.x, -state.camera.y);
+  state.oreParticles.forEach((particle) => {
+    const ore = ORE_TYPES[particle.typeIndex];
+    const twinkle = 0.82 + Math.sin(state.elapsed * 8 + particle.orbitAngle) * 0.18;
+    context.save();
+    context.globalAlpha = twinkle;
+    context.shadowColor = ore.color;
+    context.shadowBlur = 12;
+    context.fillStyle = ore.color;
+    context.beginPath();
+    context.arc(particle.x, particle.y, ore.size, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+    context.fillStyle = ore.highlight;
+    context.beginPath();
+    context.arc(particle.x - ore.size * 0.28, particle.y - ore.size * 0.28, ore.size * 0.32, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  });
+  context.restore();
 }
 
 function drawMountainRange(baseY, height, color, offset) {
@@ -588,6 +661,7 @@ function update(delta) {
   }
   state.drumVelocity = Math.max(-7.5, Math.min(7.5, state.drumVelocity));
   state.drumRotation += state.drumVelocity * delta;
+  updateOreParticles(delta);
   state.ore = Math.floor(state.elapsed * 2.4) + state.oreBonus;
 
   depthReadout.textContent = `${(state.elapsed * 0.7).toFixed(1).padStart(4, "0")}m`;
@@ -600,6 +674,7 @@ function frame(timestamp) {
   state.elapsed += delta;
   update(delta);
   drawQuarry();
+  drawOreParticles();
   drawPlayer();
   window.requestAnimationFrame(frame);
 }
