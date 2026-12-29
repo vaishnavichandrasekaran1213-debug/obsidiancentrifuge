@@ -176,6 +176,141 @@ function drawCrystal(x, y, size, color) {
   context.restore();
 }
 
+function drawCentrifugeAssembly(x, y, radius) {
+  const rotation = state.elapsed * 0.9;
+  const outerRadius = radius * 0.88;
+  const collectorRadius = radius * 0.67;
+  const drumRadius = radius * 0.28;
+
+  context.save();
+  context.translate(x, y);
+
+  // Heavy mounting plate beneath the machine.
+  context.fillStyle = "rgba(5, 7, 8, 0.86)";
+  context.strokeStyle = "rgba(144, 169, 170, 0.5)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.ellipse(0, 10, radius * 0.94, radius * 0.38, 0, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+
+  // Two outer collector rings: offset by half a turn for a balanced silhouette.
+  [0, Math.PI].forEach((phase, ringIndex) => {
+    context.save();
+    context.rotate(rotation * (ringIndex ? -0.72 : 0.72) + phase);
+    context.shadowColor = ringIndex ? "rgba(94, 178, 255, 0.75)" : "rgba(255, 123, 32, 0.75)";
+    context.shadowBlur = 16;
+    context.strokeStyle = ringIndex ? "#5aa8d1" : "#d89037";
+    context.lineWidth = 8;
+    context.beginPath();
+    context.arc(0, 0, outerRadius, -0.82, 0.82);
+    context.stroke();
+    context.shadowBlur = 0;
+    context.strokeStyle = "rgba(225, 235, 224, 0.34)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(0, 0, outerRadius + 8, -0.82, 0.82);
+    context.stroke();
+    context.restore();
+  });
+
+  // Rotating inner collector ring and radial rotor arms.
+  context.save();
+  context.rotate(-rotation);
+  context.strokeStyle = "rgba(255, 190, 80, 0.85)";
+  context.lineWidth = 5;
+  context.beginPath();
+  context.arc(0, 0, collectorRadius, 0, Math.PI * 2);
+  context.stroke();
+  for (let arm = 0; arm < 8; arm += 1) {
+    context.save();
+    context.rotate((Math.PI * 2 * arm) / 8);
+    context.fillStyle = "#263338";
+    context.strokeStyle = "#89b6b2";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.roundRect(-5, -collectorRadius, 10, collectorRadius - drumRadius + 7, 4);
+    context.fill();
+    context.stroke();
+    context.restore();
+  }
+  context.restore();
+
+  // Twin ore input chambers on the left and right.
+  [-1, 1].forEach((side) => {
+    const chamberX = side * radius * 0.82;
+    context.save();
+    context.translate(chamberX, -radius * 0.05);
+    context.fillStyle = "#182126";
+    context.strokeStyle = "#a5c3bd";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.roundRect(-radius * 0.18, -radius * 0.2, radius * 0.36, radius * 0.42, 7);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#6e4d2a";
+    context.beginPath();
+    context.arc(0, radius * 0.03, radius * 0.115, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = "#f1b54b";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(side * -radius * 0.18, radius * 0.02);
+    context.lineTo(side * -radius * 0.34, radius * 0.02);
+    context.stroke();
+    context.restore();
+  });
+
+  // Central density drum with glass window, hub, and warning lights.
+  context.save();
+  context.shadowColor = "rgba(255, 105, 25, 0.7)";
+  context.shadowBlur = 24;
+  const drumGradient = context.createRadialGradient(-drumRadius * 0.35, -drumRadius * 0.45, 4, 0, 0, drumRadius);
+  drumGradient.addColorStop(0, "#ffd675");
+  drumGradient.addColorStop(0.28, "#c46e28");
+  drumGradient.addColorStop(0.72, "#2a2020");
+  drumGradient.addColorStop(1, "#0a0d0f");
+  context.fillStyle = drumGradient;
+  context.strokeStyle = "#f4c35e";
+  context.lineWidth = 4;
+  context.beginPath();
+  context.arc(0, 0, drumRadius, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.shadowBlur = 0;
+  context.save();
+  context.rotate(rotation * 1.7);
+  context.strokeStyle = "rgba(255, 231, 159, 0.8)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.arc(0, 0, drumRadius * 0.64, -0.5, Math.PI * 1.4);
+  context.stroke();
+  context.restore();
+  context.fillStyle = "#0d171b";
+  context.strokeStyle = "#a6eee2";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(0, 0, drumRadius * 0.28, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = state.interactionPulse > 0 ? "#fff2a8" : "#77d7c8";
+  context.beginPath();
+  context.arc(0, 0, 5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+
+  // Small labels and status lights make the machine read as a designed prop.
+  context.fillStyle = "rgba(220, 224, 211, 0.7)";
+  context.font = `${Math.max(8, radius * 0.105)}px Consolas, monospace`;
+  context.textAlign = "center";
+  context.fillText("VITRIC-EDGE", 0, radius * 1.08);
+  context.fillStyle = "#e5a740";
+  context.fillRect(-radius * 0.52, -radius * 1.03, 5, 5);
+  context.fillStyle = "#75d6c5";
+  context.fillRect(radius * 0.48, -radius * 1.03, 5, 5);
+  context.restore();
+}
+
 function drawQuarry() {
   const { width, height } = state;
   const background = context.createLinearGradient(0, 0, 0, height);
@@ -212,30 +347,7 @@ function drawQuarry() {
   drawObsidianPlatform(width * 0.5, height * 0.82, Math.min(460, width * 0.55), 100);
 
   const centrifuge = getCentrifuge();
-  const pulse = 1 + Math.sin(state.elapsed * 3.5) * 0.06;
-  context.save();
-  context.translate(centrifuge.x, centrifuge.y);
-  context.scale(pulse, pulse);
-  context.shadowColor = "rgba(255, 116, 26, 0.8)";
-  context.shadowBlur = 26;
-  context.fillStyle = "#12181b";
-  context.strokeStyle = "#e5a740";
-  context.lineWidth = 2;
-  context.beginPath();
-  context.arc(0, 0, 34, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.shadowBlur = 0;
-  context.strokeStyle = "#ff7a20";
-  context.lineWidth = 4;
-  context.beginPath();
-  context.arc(0, 0, 22, state.elapsed, state.elapsed + Math.PI * 1.5);
-  context.stroke();
-  context.fillStyle = "#ffd36a";
-  context.beginPath();
-  context.arc(0, 0, 6, 0, Math.PI * 2);
-  context.fill();
-  context.restore();
+  drawCentrifugeAssembly(centrifuge.x, centrifuge.y, centrifuge.radius);
 
   // Lava channels cutting through the quarry floor.
   drawLavaCrack([[0, height * 0.88], [width * 0.16, height * 0.84], [width * 0.25, height * 0.9], [width * 0.42, height * 0.84]], 3);
