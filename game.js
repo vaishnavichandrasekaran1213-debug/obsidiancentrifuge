@@ -16,6 +16,8 @@ const rotationReadout = document.querySelector("#rotation-readout");
 const objectiveFeed = document.querySelector("#objective-feed");
 const objectiveSpin = document.querySelector("#objective-spin");
 const objectiveCollect = document.querySelector("#objective-collect");
+const tutorialStepLabel = document.querySelector("#tutorial-step-label");
+const tutorialStepText = document.querySelector("#tutorial-step-text");
 const gameOverPanel = document.querySelector("#game-over");
 const restartButton = document.querySelector("#restart-button");
 const interactionReadout = document.querySelector("#interaction-readout");
@@ -46,6 +48,9 @@ const state = {
   oreBonus: 0,
   health: 100,
   gameOver: false,
+  level: 1,
+  tutorialStep: 0,
+  jumped: false,
   pathHistory: [],
   shadow: { x: 0, y: 0, visible: false },
   shadowParticles: Array.from({ length: 24 }, (_, index) => ({
@@ -195,6 +200,7 @@ function updateOreParticles(delta) {
 }
 
 function shatterPlatform(platform) {
+  if (state.level === 1) return;
   if (!platform.fragile) return;
   const platformState = state.fragilePlatforms[platform.id];
   if (!platformState || platformState.cracking || platformState.broken) return;
@@ -346,6 +352,7 @@ function drawShadowHazard() {
 }
 
 function updateShadowHazard() {
+  if (state.level === 1) return;
   const targetTime = state.elapsed - 3;
   if (state.pathHistory.length < 2 || targetTime < state.pathHistory[0].time) return;
   while (state.pathHistory.length > 2 && state.pathHistory[1].time <= targetTime) state.pathHistory.shift();
@@ -370,6 +377,8 @@ function triggerLoseCondition() {
 function restartRun() {
   state.gameOver = false;
   state.health = 100;
+  state.tutorialStep = 0;
+  state.jumped = false;
   state.elapsed = 0;
   state.pathHistory.length = 0;
   state.shadow.visible = false;
@@ -840,6 +849,7 @@ function update(delta) {
   if (state.jumpQueued && player.onGround) {
     player.vy = -player.jumpForce;
     player.onGround = false;
+    state.jumped = true;
     state.jumpQueued = false;
   }
 
@@ -896,6 +906,21 @@ function update(delta) {
   const centrifuge = getCentrifuge();
   const distance = Math.hypot(playerCenterX - centrifuge.x, playerCenterY - centrifuge.y);
   const isNearCentrifuge = distance < centrifuge.radius + 46;
+  if (state.tutorialStep === 0 && Math.abs(player.x + player.width / 2 - state.width * 0.5) > 70) state.tutorialStep = 1;
+  if (state.tutorialStep === 1 && state.jumped) state.tutorialStep = 2;
+  if (state.tutorialStep === 2 && isNearCentrifuge) state.tutorialStep = 3;
+  if (state.tutorialStep === 3 && Math.abs(state.drumVelocity) > 1.2) state.tutorialStep = 4;
+  if (state.tutorialStep === 4 && state.separatedOre > 0) state.tutorialStep = 5;
+  const tutorialSteps = [
+    "Move around the quarry with A/D or the arrow keys.",
+    "Press SPACE to jump onto the safe obsidian platform.",
+    "Walk toward the glowing Vitric-Edge centrifuge.",
+    "Hold Q or R to rotate the density drum.",
+    "Keep spinning until one ore batch locks into a collector ring.",
+    "Level 1 complete. You are ready for deeper quarry sectors.",
+  ];
+  tutorialStepLabel.textContent = state.tutorialStep < 5 ? `TUTORIAL / STEP ${state.tutorialStep + 1}` : "LEVEL 1 COMPLETE";
+  tutorialStepText.textContent = tutorialSteps[state.tutorialStep];
   interactionReadout.classList.toggle("is-ready", isNearCentrifuge);
   interactionReadout.textContent = isNearCentrifuge
     ? "[E] interact  •  [Q/R] rotate drum  •  [CLICK] control"

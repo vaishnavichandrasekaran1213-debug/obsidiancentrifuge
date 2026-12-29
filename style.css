@@ -276,6 +276,36 @@ h1 {
   letter-spacing: 0.12em;
 }
 
+.tutorial-callout {
+  position: absolute;
+  z-index: 2;
+  top: clamp(10rem, 27vh, 15rem);
+  left: 50%;
+  width: min(24rem, 42vw);
+  transform: translateX(-50%);
+  padding: 0.8rem 1rem;
+  border: 1px solid rgba(117, 214, 197, 0.38);
+  background: rgba(10, 18, 20, 0.72);
+  box-shadow: 0 0 24px rgba(86, 208, 192, 0.08);
+  text-align: center;
+}
+
+.tutorial-callout span {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: #75d6c5;
+  font-family: Consolas, monospace;
+  font-size: 0.55rem;
+  letter-spacing: 0.16em;
+}
+
+.tutorial-callout strong {
+  color: var(--ink);
+  font-family: Georgia, serif;
+  font-size: clamp(0.82rem, 1.5vw, 1rem);
+  font-weight: 400;
+}
+
 .game-over {
   position: absolute;
   z-index: 4;
@@ -506,5 +536,15 @@ kbd {
 
   .tutorial-strip {
     display: none;
+  }
+
+  .tutorial-callout {
+    top: 10rem;
+    width: 13rem;
+    padding: 0.55rem;
+  }
+
+  .tutorial-callout strong {
+    font-size: 0.7rem;
   }
 }
